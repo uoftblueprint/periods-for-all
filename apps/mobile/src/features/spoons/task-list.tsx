@@ -1,9 +1,11 @@
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { OnboardingFonts } from '@/constants/theme';
 import type { Appearance } from '@/features/settings/appearance';
 import type { SpoonTask } from '@/features/spoons/contracts';
 import { getTaskUIColors } from '@/features/spoons/task-ui-colors';
+
+const listSpoon = require('@/assets/images/spoons/list-spoon.png');
 
 export type TaskListProps = {
   tasks: readonly SpoonTask[];
@@ -20,13 +22,10 @@ export function TaskList({
   const colors = getTaskUIColors(appearance);
   return (
     <View style={[styles.container, { backgroundColor: colors.surface }]}>
-      <Text
-        accessibilityRole="header"
-        accessibilityLabel={`${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}`}
-        style={[styles.title, { color: colors.text, fontSize: 23 * appearance.fontScale }]}
-      >
-        Tasks · {tasks.length}
-      </Text>
+      <View style={styles.headingRow}>
+        <Text accessibilityRole="header" accessibilityLabel={`${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}`} style={[styles.title, { color: colors.text, fontSize: 23 * appearance.fontScale }]}>Today’s Tasks</Text>
+        <Text style={{ color: colors.secondaryText, fontSize: 19 * appearance.fontScale }}>{tasks.length}</Text>
+      </View>
       <FlatList
         data={[...tasks]}
         keyExtractor={(task) => task.id}
@@ -49,7 +48,7 @@ export function TaskList({
         disabled={disabled} onPress={onAddTask}
         style={[styles.add, { borderColor: colors.selectedBorder, backgroundColor: colors.selectedFill }]}
       >
-        <Text style={{ color: disabled ? colors.disabled : colors.text, fontSize: 16 * appearance.fontScale }}>Add a task</Text>
+        <Text style={{ color: disabled ? colors.disabled : colors.selectedBorder, fontFamily: OnboardingFonts.bold, fontSize: 16 * appearance.fontScale }}>＋ Add a task</Text>
       </Pressable>
     </View>
   );
@@ -60,53 +59,49 @@ function TaskRow({
 }: { task: SpoonTask; appearance: Appearance; disabled: boolean; onEdit: () => void; onToggle: () => void }) {
   const colors = getTaskUIColors(appearance);
   const completed = task.completion !== null;
-  const details = [
-    `${task.amount} ${task.amount === 1 ? 'spoon' : 'spoons'} ${task.kind === 'spend' ? 'spent' : 'restored'}`,
-    task.priority ? `${task.priority[0].toUpperCase()}${task.priority.slice(1)} priority` : null,
-    task.time,
-    task.subtasks?.length
-      ? `${task.subtasks.filter((subtask) => subtask.done).length} of ${task.subtasks.length} subtasks complete`
-      : null,
-    completed ? 'Completed' : null,
-  ].filter(Boolean).join(' · ');
+  const amountLabel = `${task.kind === 'spend' ? '-' : '+'}${task.amount} ${task.amount === 1 ? 'spoon' : 'spoons'}`;
   return (
-    <View style={[styles.row, { borderColor: colors.border, backgroundColor: colors.field }]}>
+    <View style={styles.row}>
       <Pressable
         accessibilityRole="checkbox"
         accessibilityLabel={`Mark ${task.name} ${completed ? 'incomplete' : 'complete'}`}
         accessibilityState={{ checked: completed, disabled }}
         disabled={disabled}
         onPress={onToggle}
-        style={[styles.checkbox, { borderColor: colors.selectedBorder }]}
+        style={[styles.checkboxTarget]}
       >
-        <Text style={{ color: colors.text, fontSize: 18 }}>{completed ? '✓' : ''}</Text>
+        <View style={[styles.checkbox, { borderColor: colors.secondaryText }]}>
+          {completed && <Text style={{ color: colors.text, fontSize: 15 }}>✓</Text>}
+        </View>
       </Pressable>
-      <View style={styles.rowText}>
-        <Text style={[styles.name, { color: colors.text, fontSize: 19 * appearance.fontScale }]}>{task.name}</Text>
-        <Text style={{ color: colors.secondaryText, fontSize: 14 * appearance.fontScale }}>{details}</Text>
-      </View>
-      {!completed && (
-        <Pressable
-          accessibilityRole="button" accessibilityLabel={`Edit ${task.name}`} accessibilityState={{ disabled }}
-          disabled={disabled} onPress={onEdit}
-          style={[styles.edit, { borderColor: colors.border }]}
-        >
-          <Text style={{ color: disabled ? colors.disabled : colors.text }}>Edit</Text>
-        </Pressable>
-      )}
+      <Pressable accessibilityRole={completed ? undefined : 'button'} accessibilityLabel={completed ? undefined : `Edit ${task.name}`} accessibilityState={{ disabled }} disabled={disabled || completed} onPress={onEdit} style={styles.rowText}>
+        <Text style={[styles.name, { color: colors.text, fontSize: 16 * appearance.fontScale }]}>{task.name}</Text>
+        {task.time && <Text style={{ color: colors.secondaryText, fontSize: 14 * appearance.fontScale }}>{task.time}</Text>}
+        <View style={styles.amountRow}>
+          <View style={styles.spoonIcons}>{Array.from({ length: task.amount }, (_, index) => <Image key={index} source={listSpoon} style={styles.spoonIcon} />)}</View>
+          <Text style={{ color: colors.secondaryText, fontSize: 14 * appearance.fontScale }}>{amountLabel}</Text>
+        </View>
+        {task.priority && <Text style={{ color: colors.secondaryText, fontSize: 14 * appearance.fontScale }}>{task.priority[0].toUpperCase() + task.priority.slice(1)} priority</Text>}
+        {task.subtasks?.length ? <Text style={{ color: colors.secondaryText, fontSize: 14 * appearance.fontScale }}>{task.subtasks.filter((subtask) => subtask.done).length} of {task.subtasks.length} subtasks complete</Text> : null}
+        {completed && <Text style={{ color: colors.secondaryText, fontSize: 14 * appearance.fontScale }}>Completed</Text>}
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, gap: 16, padding: 24 },
+  container: { flex: 1, gap: 16, paddingHorizontal: 24, paddingTop: 24, paddingBottom: 24 },
+  headingRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   title: { fontFamily: OnboardingFonts.bold },
-  list: { gap: 12, flexGrow: 1 },
+  list: { gap: 8, flexGrow: 1 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 48 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderWidth: 1, borderRadius: 12, padding: 12 },
-  checkbox: { width: 44, height: 44, borderWidth: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  rowText: { flex: 1, gap: 6 },
-  name: { fontFamily: OnboardingFonts.bold, flexShrink: 1 },
-  edit: { minWidth: 44, minHeight: 44, borderWidth: 1, borderRadius: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
+  checkboxTarget: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+  checkbox: { width: 18, height: 18, borderWidth: 2, borderRadius: 2, alignItems: 'center', justifyContent: 'center' },
+  rowText: { flex: 1, minHeight: 44, justifyContent: 'center', gap: 2, paddingTop: 4 },
+  name: { flexShrink: 1 },
+  amountRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
+  spoonIcons: { flexDirection: 'row' },
+  spoonIcon: { width: 16, height: 16, marginRight: -4 },
   add: { minHeight: 48, borderWidth: 1, borderRadius: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
 });

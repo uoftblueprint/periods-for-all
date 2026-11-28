@@ -33,8 +33,13 @@ test('filled rows expose all meaning in text and delegate unfinished editing', (
   const onEditTask = jest.fn();
   render(<TaskList tasks={tasks} appearance={appearance} onAddTask={jest.fn()} onEditTask={onEditTask} onToggleCompletion={jest.fn()} />);
   expect(screen.getByRole('header', { name: '2 tasks' })).toBeTruthy();
-  expect(screen.getByText('3 spoons spent · High priority · 09:30 · 1 of 2 subtasks complete')).toBeTruthy();
-  expect(screen.getByText('2 spoons restored · Completed')).toBeTruthy();
+  expect(screen.getByText('Today’s Tasks')).toBeTruthy();
+  expect(screen.getByText('-3 spoons')).toBeTruthy();
+  expect(screen.getByText('High priority')).toBeTruthy();
+  expect(screen.getByText('09:30')).toBeTruthy();
+  expect(screen.getByText('1 of 2 subtasks complete')).toBeTruthy();
+  expect(screen.getByText('+2 spoons')).toBeTruthy();
+  expect(screen.getByText('Completed')).toBeTruthy();
   const longName = screen.getByText('A very long walk that must remain readable');
   expect(longName.props.numberOfLines).toBeUndefined();
   fireEvent.press(screen.getByRole('button', { name: 'Edit A very long walk that must remain readable' }));
