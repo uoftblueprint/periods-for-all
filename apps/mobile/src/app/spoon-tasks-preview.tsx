@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { getAppearance } from '@/features/settings/appearance';
@@ -8,9 +8,9 @@ import { QuickTaskEditor } from '@/features/spoons/quick-task-editor';
 import { TaskEditor, type TaskEditorMode } from '@/features/spoons/task-editor';
 import { TaskList } from '@/features/spoons/task-list';
 import { getTaskUIColors } from '@/features/spoons/task-ui-colors';
-import { defaultSettings } from '@/foundation/contracts';
+import { defaultSettings, type Settings } from '@/foundation/contracts';
 
-type Scenario = 'empty' | 'planned' | 'optionals' | 'completed' | 'spend' | 'recharge' | 'saving' | 'failure';
+type Scenario = 'empty' | 'planned' | 'optionals' | 'completed' | 'spend' | 'recharge' | 'saving' | 'failure' | 'quick' | 'editing';
 const TODAY = '2026-11-22';
 const planned: SpoonTask = {
   id: 'planned', date: TODAY, name: 'Take a short walk', kind: 'spend', amount: 2, completion: null,
@@ -38,26 +38,40 @@ const wait = (milliseconds: number) => new Promise<void>((resolve) => setTimeout
 
 export default function SpoonTasksPreview() {
   const [scenario, setScenario] = useState<Scenario>('empty');
+  const [tasks, setTasks] = useState<SpoonTask[]>([]);
+  const [mode, setMode] = useState<TaskEditorMode>({ type: 'create', kind: 'spend', defaultDate: TODAY });
+  const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [lastDraft, setLastDraft] = useState<SpoonTaskDraft | null>(null);
-  const appearance = getAppearance(defaultSettings);
+  const nextId = useRef(0);
+  const appearance = getAppearance(settings);
   const colors = getTaskUIColors(appearance);
-  const mode: TaskEditorMode = {
-    type: 'create', kind: scenario === 'recharge' ? 'recharge' : 'spend', defaultDate: TODAY,
+  const createSubtaskId = () => `preview-subtask-${++nextId.current}`;
+  const chooseScenario = (id: Scenario) => {
+    setScenario(id);
+    setTasks(id === 'planned' ? [planned] : id === 'optionals' ? [optionals] : id === 'completed' ? [completed] : []);
+    setMode({ type: 'create', kind: id === 'recharge' ? 'recharge' : 'spend', defaultDate: TODAY });
   };
   const save = async (draft: SpoonTaskDraft) => {
-    setLastDraft(draft);
     if (scenario === 'saving') await wait(1500);
     if (scenario === 'failure') throw new Error('Injected preview failure');
+    setTasks((current) => mode.type === 'edit'
+      ? current.map((task) => task.id === mode.task.id ? { ...task, ...draft, date: draft.date ?? task.date } : task)
+      : [...current, { ...draft, id: `preview-task-${++nextId.current}`, date: draft.date ?? TODAY, completion: null }]);
+    setLastDraft(draft);
+    setScenario('planned');
+  };
+  const remove = async () => {
+    if (mode.type === 'edit') setTasks((current) => current.filter((task) => task.id !== mode.task.id));
+    setScenario('planned');
   };
 
   let preview;
   if (scenario === 'empty' || scenario === 'planned' || scenario === 'optionals') {
-    const tasks = scenario === 'empty' ? [] : [scenario === 'planned' ? planned : optionals];
     preview = (
       <TaskList
         tasks={tasks} appearance={appearance}
-        onAddTask={() => setScenario('spend')}
-        onEditTask={() => setScenario('spend')}
+        onAddTask={() => { setMode({ type: 'create', kind: 'spend', defaultDate: TODAY }); setScenario('quick'); }}
+        onEditTask={(task) => { setMode({ type: 'edit', task, defaultDate: TODAY }); setScenario('quick'); }}
         onToggleCompletion={() => {}}
       />
     );
@@ -65,22 +79,23 @@ export default function SpoonTasksPreview() {
     preview = (
       <TaskEditor
         mode={{ type: 'edit', task: completed, defaultDate: TODAY }} balance={3} appearance={appearance}
-        createSubtaskId={() => `preview-${Date.now()}`} onSave={save} onCancel={() => setScenario('planned')}
-        onDelete={async () => {}} onRequestUndo={() => setScenario('planned')}
+        createSubtaskId={createSubtaskId} onSave={save} onCancel={() => setScenario('planned')}
+        onDelete={remove} onRequestUndo={() => { setTasks([{ ...completed, completion: null }]); setScenario('planned'); }}
       />
     );
-  } else if (scenario === 'saving' || scenario === 'failure') {
+  } else if (scenario === 'saving' || scenario === 'failure' || scenario === 'quick') {
     preview = (
       <QuickTaskEditor
-        mode={mode} appearance={appearance} createSubtaskId={() => `preview-${Date.now()}`}
-        onSave={save} onCancel={() => setScenario('empty')} onOpenDetails={() => setScenario('spend')}
+        mode={mode} appearance={appearance} createSubtaskId={createSubtaskId}
+        onSave={save} onCancel={() => setScenario('planned')} onDelete={mode.type === 'edit' ? remove : undefined}
+        onOpenDetails={(initialState) => { setMode({ ...mode, initialState }); setScenario('editing'); }}
       />
     );
   } else {
     preview = (
       <TaskEditor
-        mode={mode} balance={3} appearance={appearance} createSubtaskId={() => `preview-${Date.now()}`}
-        onSave={save} onCancel={() => setScenario('empty')}
+        mode={mode} balance={3} appearance={appearance} createSubtaskId={createSubtaskId}
+        onSave={save} onCancel={() => setScenario('planned')} onDelete={mode.type === 'edit' ? remove : undefined}
       />
     );
   }
@@ -91,12 +106,20 @@ export default function SpoonTasksPreview() {
       <ScrollView horizontal contentContainerStyle={styles.controls} style={styles.controlScroll}>
         {scenarios.map((item) => (
           <Pressable
-            key={item.id} accessibilityRole="button" onPress={() => setScenario(item.id)}
+            key={item.id} accessibilityRole="button" onPress={() => chooseScenario(item.id)}
             style={[styles.scenario, { borderColor: scenario === item.id ? colors.selectedBorder : colors.border }]}
           >
             <Text style={{ color: colors.text }}>{item.label}</Text>
           </Pressable>
         ))}
+      </ScrollView>
+      <ScrollView horizontal contentContainerStyle={styles.controls} style={styles.controlScroll}>
+        <Pressable accessibilityRole="button" onPress={() => setSettings({ ...settings, textSize: 'standard' })} style={styles.scenario}><Text style={{ color: colors.text }}>Standard text</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setSettings({ ...settings, textSize: 'large' })} style={styles.scenario}><Text style={{ color: colors.text }}>Large text</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setSettings({ ...settings, textSize: 'largest' })} style={styles.scenario}><Text style={{ color: colors.text }}>Largest text</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setSettings({ ...settings, colorScheme: 'light' })} style={styles.scenario}><Text style={{ color: colors.text }}>Light theme</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setSettings({ ...settings, colorScheme: 'dark' })} style={styles.scenario}><Text style={{ color: colors.text }}>Dark theme</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setSettings({ ...settings, colorScheme: 'highContrast' })} style={styles.scenario}><Text style={{ color: colors.text }}>High contrast</Text></Pressable>
       </ScrollView>
       <Text accessibilityLiveRegion="polite" style={[styles.status, { color: colors.secondaryText }]}>
         {scenario === 'saving' ? 'Saves stay pending for 1.5 seconds.'
