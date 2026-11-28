@@ -21,7 +21,7 @@ test('task editor state initializes create and edit drafts without sharing mutab
   const state = createTaskDraftState({ type: 'edit', task });
   assert.deepEqual(state, {
     name: '  Keep raw title  ', kind: 'spend', amount: 3,
-    dateEnabled: false, date: '', timeEnabled: true, time: '08:05',
+    dateEnabled: true, date: '2026-11-22', timeEnabled: true, time: '08:05',
     priority: 'high', notes: '  Keep note spacing  ',
     subtasks: [{ id: 'sub-1', name: '  Pack water  ', done: true }],
   });

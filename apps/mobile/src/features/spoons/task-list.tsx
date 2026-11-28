@@ -1,4 +1,5 @@
 import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold, useFonts } from '@expo-google-fonts/atkinson-hyperlegible';
 
 import { OnboardingFonts } from '@/constants/theme';
 import type { Appearance } from '@/features/settings/appearance';
@@ -19,6 +20,7 @@ export type TaskListProps = {
 export function TaskList({
   tasks, appearance, disabled = false, onAddTask, onEditTask, onToggleCompletion,
 }: TaskListProps) {
+  useFonts({ AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold });
   const colors = getTaskUIColors(appearance);
   return (
     <View style={[styles.container, { backgroundColor: colors.surface }]}>

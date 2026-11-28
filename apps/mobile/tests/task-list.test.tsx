@@ -4,6 +4,8 @@ import { TaskList } from '@/features/spoons/task-list';
 import { getAppearance } from '@/features/settings/appearance';
 import { defaultSettings } from '@/foundation/contracts';
 
+jest.mock('@expo-google-fonts/atkinson-hyperlegible', () => ({ useFonts: () => [true, null] }));
+
 const appearance = getAppearance(defaultSettings);
 const tasks = [
   {

@@ -4,10 +4,15 @@ import { OnboardingFonts } from '@/constants/theme';
 import type { Appearance } from '@/features/settings/appearance';
 import type { SpoonPriority, SpoonTaskKind } from '@/features/spoons/contracts';
 import { getTaskUIColors } from '@/features/spoons/task-ui-colors';
+import { SpoonArtwork } from '@/features/spoons/spoon-artwork';
 
-const spendFilled = require('@/assets/images/spoons/spend-filled.png');
-const rechargeFilled = require('@/assets/images/spoons/recharge-filled.png');
-const empty = require('@/assets/images/spoons/empty.png');
+const calendarIcon = require('@/assets/images/task-icons/calendar.png');
+const timeIcon = require('@/assets/images/task-icons/time.png');
+const priorityIcons = {
+  low: require('@/assets/images/task-icons/low.png'),
+  medium: require('@/assets/images/task-icons/medium.png'),
+  high: require('@/assets/images/task-icons/high.png'),
+};
 
 type SharedProps = { appearance: Appearance; disabled?: boolean; error?: string };
 
@@ -31,31 +36,31 @@ export function SpoonAmountSelector({
 }: SpoonAmountSelectorProps) {
   const colors = getTaskUIColors(appearance);
   const action = kind === 'spend' ? 'energy spent' : 'energy restored';
-  const filled = kind === 'spend' ? spendFilled : rechargeFilled;
   return (
-    <View style={styles.section}>
-      <Text style={[styles.heading, { color: colors.text, fontSize: 19 * appearance.fontScale }]}>
-        {kind === 'spend' ? 'Spoon Cost' : 'Spoon Worth'}
-      </Text>
-      <View accessibilityRole="radiogroup" style={styles.optionRow}>
-        {Array.from({ length: 6 }, (_, amount) => {
-          const selected = value === amount;
+    <View accessibilityRole="radiogroup" style={styles.section}>
+      <View style={styles.spoonHeadingRow}>
+        <Text style={[styles.heading, { color: colors.secondaryText, fontSize: 19 * appearance.fontScale }]}>
+          {kind === 'spend' ? 'Spoon Cost' : 'Spoon Worth'}
+        </Text>
+        <Text style={{ color: colors.secondaryText, fontSize: 14 * appearance.fontScale }}>ⓘ{value > 0 ? ` ${value} ${value === 1 ? 'Spoon' : 'Spoons'}` : ''}</Text>
+        <Pressable accessibilityRole="radio" accessibilityLabel={`0 spoons, ${action}`} accessibilityState={{ checked: value === 0, disabled }} disabled={disabled} onPress={() => onChange(0)} style={styles.zeroChoice}>
+          <Text style={{ color: colors.secondaryText, fontSize: 14 * appearance.fontScale }}>None (0)</Text>
+        </Pressable>
+      </View>
+      <View style={styles.spoonRow}>
+        {Array.from({ length: 5 }, (_, index) => {
+          const amount = index + 1;
           return (
             <Pressable
               key={amount}
               accessibilityRole="radio"
               accessibilityLabel={`${amount} spoons, ${action}`}
-              accessibilityState={{ checked: selected, disabled }}
+              accessibilityState={{ checked: value === amount, disabled }}
               disabled={disabled}
               onPress={() => onChange(amount)}
-              style={[
-                styles.spoonOption,
-                { borderColor: selected ? colors.selectedBorder : colors.border },
-                selected && { backgroundColor: colors.selectedFill },
-              ]}
+              style={styles.spoonOption}
             >
-              <Image source={selected && amount > 0 ? filled : empty} style={styles.spoonImage} />
-              <Text style={{ color: disabled ? colors.disabled : colors.text }}>{amount}</Text>
+              <SpoonArtwork state={amount <= value ? kind : 'empty'} />
             </Pressable>
           );
         })}
@@ -94,15 +99,10 @@ export function PrioritySelector({
               accessibilityState={{ checked: selected, disabled }}
               disabled={disabled}
               onPress={() => onChange(priority.value)}
-              style={[
-                styles.priorityOption,
-                { borderColor: selected ? colors.selectedBorder : colors.border },
-                selected && { backgroundColor: colors.selectedFill },
-              ]}
+              style={[styles.priorityOption, { borderColor: highContrastBorder(appearance, priority.value), backgroundColor: highContrastFill(appearance, priority.value), borderBottomWidth: selected ? 3 : 1 }]}
             >
-              <Text style={{ color: disabled ? colors.disabled : colors.text, fontSize: 16 * appearance.fontScale }}>
-                {priority.label}
-              </Text>
+              <Image source={priorityIcons[priority.value]} style={styles.priorityIcon} />
+              <Text style={{ color: disabled ? colors.disabled : colors.text, fontSize: 16 * appearance.fontScale }}>{priority.label}</Text>
             </Pressable>
           );
         })}
@@ -110,6 +110,16 @@ export function PrioritySelector({
       <ErrorMessage error={error} appearance={appearance} />
     </View>
   );
+}
+
+function highContrastBorder(appearance: Appearance, priority: SpoonPriority) {
+  if (appearance.colors.background === '#FFFFFF' || appearance.colors.background === '#000000') return getTaskUIColors(appearance).border;
+  return { low: '#B5A8FF', medium: '#FFB49D', high: '#FF9995' }[priority];
+}
+
+function highContrastFill(appearance: Appearance, priority: SpoonPriority) {
+  if (appearance.colors.background === '#FFFFFF' || appearance.colors.background === '#000000') return getTaskUIColors(appearance).field;
+  return { low: '#ECE8FF', medium: '#FFF0E8', high: '#FFE1DF' }[priority];
 }
 
 type OptionalScheduleFieldsProps = {
@@ -142,11 +152,14 @@ export function OptionalScheduleFields(props: OptionalScheduleFieldsProps) {
     },
   ];
   return (
-    <View style={styles.section}>
+    <View style={styles.scheduleSection}>
       {rows.map((row) => (
         <View key={row.label} style={[styles.scheduleRow, { borderColor: colors.border }]}>
           <View style={styles.toggleRow}>
-            <Text style={[styles.heading, { color: colors.text, fontSize: 19 * appearance.fontScale }]}>{row.label}</Text>
+            <View style={styles.scheduleLabel}>
+              <Image source={row.label === 'Date' ? calendarIcon : timeIcon} style={styles.scheduleIcon} />
+              <Text style={[styles.heading, { color: colors.text, fontSize: 19 * appearance.fontScale }]}>{row.label}</Text>
+            </View>
             <Switch
               accessibilityLabel={`Include ${row.label.toLowerCase()}`}
               accessibilityState={{ checked: row.enabled, disabled }}
@@ -167,10 +180,10 @@ export function OptionalScheduleFields(props: OptionalScheduleFieldsProps) {
                 inputMode="numeric"
                 style={[
                   styles.input,
-                  { color: colors.text, backgroundColor: colors.field, borderColor: row.error ? colors.error : colors.border },
+                  { color: colors.text, backgroundColor: colors.field, borderColor: row.error ? colors.error : colors.border, fontSize: 16 * appearance.fontScale },
                 ]}
               />
-              <Text style={{ color: colors.secondaryText }}>No reminder will be sent.</Text>
+              <Text style={{ color: colors.secondaryText, fontSize: 14 * appearance.fontScale }}>No reminder will be sent.</Text>
               <ErrorMessage error={row.error} appearance={appearance} />
             </>
           )}
@@ -188,7 +201,6 @@ export function TaskNotesField({
   const colors = getTaskUIColors(appearance);
   return (
     <View style={styles.section}>
-      <Text style={[styles.heading, { color: colors.text, fontSize: 19 * appearance.fontScale }]}>Notes</Text>
       <TextInput
         accessibilityLabel="Task notes"
         value={value}
@@ -197,7 +209,7 @@ export function TaskNotesField({
         multiline
         placeholder="Write down your notes here..."
         placeholderTextColor={colors.secondaryText}
-        style={[styles.input, styles.notes, { color: colors.text, backgroundColor: colors.field, borderColor: colors.border }]}
+        style={[styles.input, styles.notes, { color: colors.text, backgroundColor: colors.field, borderColor: colors.border, fontSize: 16 * appearance.fontScale }]}
       />
       <ErrorMessage error={error} appearance={appearance} />
     </View>
@@ -208,17 +220,22 @@ const styles = StyleSheet.create({
   section: { gap: 12 },
   heading: { fontFamily: OnboardingFonts.bold },
   optionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  spoonHeadingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  zeroChoice: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 },
+  spoonRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 2, maxWidth: 360 },
   spoonOption: {
-    minWidth: 72, minHeight: 88, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 2, borderRadius: 12, padding: 4,
+    flex: 1, minWidth: 0, minHeight: 64, alignItems: 'center', justifyContent: 'center',
   },
-  spoonImage: { width: 64, height: 64, resizeMode: 'contain' },
   priorityOption: {
-    minHeight: 44, minWidth: 72, alignItems: 'center', justifyContent: 'center',
+    minHeight: 44, minWidth: 72, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center',
     borderWidth: 1, borderRadius: 22, paddingHorizontal: 12,
   },
-  scheduleRow: { borderBottomWidth: 1, gap: 8, paddingVertical: 12 },
+  priorityIcon: { width: 16, height: 16 },
+  scheduleSection: { gap: 8 },
+  scheduleRow: { borderTopWidth: 1, borderBottomWidth: 1, gap: 8, paddingHorizontal: 24, paddingVertical: 12 },
   toggleRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  scheduleLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  scheduleIcon: { width: 24, height: 24 },
   input: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8 },
   notes: { minHeight: 80, textAlignVertical: 'top' },
 });

@@ -5,6 +5,8 @@ import { QuickTaskEditor } from '@/features/spoons/quick-task-editor';
 import { getAppearance } from '@/features/settings/appearance';
 import { defaultSettings } from '@/foundation/contracts';
 
+jest.mock('@expo-google-fonts/atkinson-hyperlegible', () => ({ useFonts: () => [true, null] }));
+
 const appearance = getAppearance(defaultSettings);
 const createMode = { type: 'create' as const, kind: 'spend' as const, defaultDate: '2026-11-22' };
 const task = { id: 'task-1', date: '2026-11-22', name: 'Walk', kind: 'spend' as const, amount: 2, completion: null };
@@ -66,6 +68,15 @@ test('edit mode initializes fields and confirms delete', async () => {
     alert.mock.calls[0][2]!.find((button) => button.style === 'destructive')!.onPress?.();
   });
   expect(onDelete).toHaveBeenCalledTimes(1);
+});
+
+test('quick editing preserves the original date on an unchanged save', async () => {
+  const onSave = jest.fn(async () => {});
+  render(<QuickTaskEditor {...props} mode={{ type: 'edit', task, defaultDate: '2026-11-23' }} onSave={onSave} />);
+  fireEvent.press(screen.getByRole('button', { name: 'Date & Time' }));
+  expect(screen.getByLabelText('Task date').props.value).toBe(task.date);
+  fireEvent.press(screen.getByRole('button', { name: 'Save task' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ date: task.date })));
 });
 
 test('expanded controls stay in a keyboard-friendly scroll container', () => {

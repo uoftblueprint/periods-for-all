@@ -5,6 +5,8 @@ import { TaskEditor } from '@/features/spoons/task-editor';
 import { getAppearance } from '@/features/settings/appearance';
 import { defaultSettings } from '@/foundation/contracts';
 
+jest.mock('@expo-google-fonts/atkinson-hyperlegible', () => ({ useFonts: () => [true, null] }));
+
 const appearance = getAppearance(defaultSettings);
 const createMode = { type: 'create' as const, kind: 'spend' as const, defaultDate: '2026-11-22' };
 const task = {
@@ -27,6 +29,25 @@ test('create editor renders recharge wording and submits a normalized draft', as
   fireEvent.press(screen.getByRole('radio', { name: '3 spoons, energy restored' }));
   fireEvent.press(screen.getByRole('button', { name: 'Save task' }));
   await waitFor(() => expect(onSave).toHaveBeenCalledWith({ name: 'Rest', kind: 'recharge', amount: 3 }));
+});
+
+test('editing an existing task preserves its scheduled date on an unchanged save', async () => {
+  const onSave = jest.fn(async () => {});
+  render(<TaskEditor {...baseProps} mode={{ type: 'edit', task, defaultDate: '2026-11-23' }} onSave={onSave} />);
+  expect(screen.getByLabelText('Task date').props.value).toBe(task.date);
+  fireEvent.press(screen.getByRole('button', { name: 'Save task' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ date: task.date })));
+});
+
+test('the full form switches between spend and restore without resetting the draft', async () => {
+  const onSave = jest.fn(async () => {});
+  render(<TaskEditor {...baseProps} mode={createMode} onSave={onSave} />);
+  fireEvent.changeText(screen.getByLabelText('Task name'), 'Rest after work');
+  fireEvent.press(screen.getByRole('radio', { name: 'Restore energy' }));
+  expect(screen.getByText('Spoon Worth')).toBeTruthy();
+  fireEvent.press(screen.getByRole('radio', { name: '2 spoons, energy restored' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Save task' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ name: 'Rest after work', kind: 'recharge', amount: 2 }));
 });
 
 test('validation and budget warnings stay visible without calling save', () => {

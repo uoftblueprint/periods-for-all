@@ -2,6 +2,8 @@ import { expect, jest, test } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import SpoonTasksPreview from '@/app/spoon-tasks-preview';
 
+jest.mock('@expo-google-fonts/atkinson-hyperlegible', () => ({ useFonts: () => [true, null] }));
+
 let listProps: any;
 let editorProps: any;
 let quickProps: any;

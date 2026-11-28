@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold, useFonts } from '@expo-google-fonts/atkinson-hyperlegible';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -37,13 +38,15 @@ const scenarios: readonly { id: Scenario; label: string }[] = [
 const wait = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
 export default function SpoonTasksPreview() {
+  useFonts({ AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold });
   const [scenario, setScenario] = useState<Scenario>('empty');
   const [tasks, setTasks] = useState<SpoonTask[]>([]);
   const [mode, setMode] = useState<TaskEditorMode>({ type: 'create', kind: 'spend', defaultDate: TODAY });
   const [settings, setSettings] = useState<Settings>(defaultSettings);
+  const [fontScaleOverride, setFontScaleOverride] = useState<number | null>(null);
   const [lastDraft, setLastDraft] = useState<SpoonTaskDraft | null>(null);
   const nextId = useRef(0);
-  const appearance = getAppearance(settings);
+  const appearance = { ...getAppearance(settings), ...(fontScaleOverride === null ? {} : { fontScale: fontScaleOverride }) };
   const colors = getTaskUIColors(appearance);
   const createSubtaskId = () => `preview-subtask-${++nextId.current}`;
   const chooseScenario = (id: Scenario) => {
@@ -78,7 +81,7 @@ export default function SpoonTasksPreview() {
   } else if (scenario === 'completed') {
     preview = (
       <TaskEditor
-        mode={{ type: 'edit', task: completed, defaultDate: TODAY }} balance={3} appearance={appearance}
+        mode={{ type: 'edit', task: completed, defaultDate: TODAY }} balance={5} appearance={appearance}
         createSubtaskId={createSubtaskId} onSave={save} onCancel={() => setScenario('planned')}
         onDelete={remove} onRequestUndo={() => { setTasks([{ ...completed, completion: null }]); setScenario('planned'); }}
       />
@@ -94,7 +97,7 @@ export default function SpoonTasksPreview() {
   } else {
     preview = (
       <TaskEditor
-        mode={mode} balance={3} appearance={appearance} createSubtaskId={createSubtaskId}
+        mode={mode} balance={5} appearance={appearance} createSubtaskId={createSubtaskId}
         onSave={save} onCancel={() => setScenario('planned')} onDelete={mode.type === 'edit' ? remove : undefined}
       />
     );
@@ -114,9 +117,10 @@ export default function SpoonTasksPreview() {
         ))}
       </ScrollView>
       <ScrollView horizontal contentContainerStyle={styles.controls} style={styles.controlScroll}>
-        <Pressable accessibilityRole="button" onPress={() => setSettings({ ...settings, textSize: 'standard' })} style={styles.scenario}><Text style={{ color: colors.text }}>Standard text</Text></Pressable>
-        <Pressable accessibilityRole="button" onPress={() => setSettings({ ...settings, textSize: 'large' })} style={styles.scenario}><Text style={{ color: colors.text }}>Large text</Text></Pressable>
-        <Pressable accessibilityRole="button" onPress={() => setSettings({ ...settings, textSize: 'largest' })} style={styles.scenario}><Text style={{ color: colors.text }}>Largest text</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { setFontScaleOverride(null); setSettings({ ...settings, textSize: 'standard' }); }} style={styles.scenario}><Text style={{ color: colors.text }}>Standard text</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { setFontScaleOverride(null); setSettings({ ...settings, textSize: 'large' }); }} style={styles.scenario}><Text style={{ color: colors.text }}>Large text</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { setFontScaleOverride(null); setSettings({ ...settings, textSize: 'largest' }); }} style={styles.scenario}><Text style={{ color: colors.text }}>Largest text</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setFontScaleOverride(2)} style={styles.scenario}><Text style={{ color: colors.text }}>200% text</Text></Pressable>
         <Pressable accessibilityRole="button" onPress={() => setSettings({ ...settings, colorScheme: 'light' })} style={styles.scenario}><Text style={{ color: colors.text }}>Light theme</Text></Pressable>
         <Pressable accessibilityRole="button" onPress={() => setSettings({ ...settings, colorScheme: 'dark' })} style={styles.scenario}><Text style={{ color: colors.text }}>Dark theme</Text></Pressable>
         <Pressable accessibilityRole="button" onPress={() => setSettings({ ...settings, colorScheme: 'highContrast' })} style={styles.scenario}><Text style={{ color: colors.text }}>High contrast</Text></Pressable>
