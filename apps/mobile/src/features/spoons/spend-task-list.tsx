@@ -32,7 +32,7 @@ export function SpoonIcon({ source, size, tintColor }: { source: number; size: n
 }
 
 export function SpendTaskList({
-  day, warning, busy, error, canRetry, announcement, appearance, accent, border, onToggle, onConfirm, onCancel, onRetry,
+  day, warning, busy, error, canRetry, announcement, notice = null, appearance, accent, border, onToggle, onConfirm, onCancel, onRetry,
 }: {
   day: SpoonDay;
   warning: SpoonTask | null;
@@ -40,6 +40,9 @@ export function SpendTaskList({
   error: string | null;
   canRetry: boolean;
   announcement: string;
+  // S4-06: the "only 1 spoon was restored" / "already full" message. It's also in
+  // the announcement, so this text doesn't need its own live region.
+  notice?: string | null;
   appearance: Appearance;
   accent: string;
   border: string;
@@ -70,6 +73,14 @@ export function SpendTaskList({
       ? `${timeParts[0] % 12 || 12}:${String(timeParts[1]).padStart(2, '0')} ${timeParts[0] >= 12 ? 'PM' : 'AM'}`
       : undefined;
     const disabled = busy || canRetry;
+    // S4-06: recharge rows read "+3 spoons" (Jamie: "+2 Spoons instead of -2").
+    // Still to sort out with S4-04/S4-09: we haven't picked which list ships,
+    // this one or S4-04's TaskList. Until then recharge rows here keep the blue
+    // cost spoon (S4-04 has a green recharge-filled.png), and spend rows still say
+    // "3 spoons" instead of "-3 spoons".
+    const recharge = task.kind === 'recharge';
+    const amountLabel = recharge ? `+${spoonCount(task.amount)}` : spoonCount(task.amount);
+    const amountSpoken = recharge ? `restores ${spoonCount(task.amount)}` : spoonCount(task.amount);
     const keyboard = Platform.OS === 'web' ? {
       onKeyDown: (event: Pick<KeyboardEvent, 'key' | 'repeat' | 'preventDefault'>) => {
         if (event.key !== ' ') return;
@@ -79,7 +90,7 @@ export function SpendTaskList({
     } : {};
     return (
       <Pressable key={task.id} {...keyboard} accessibilityRole="checkbox"
-        accessibilityLabel={[task.name, spoonCount(task.amount), time].filter(Boolean).join(', ')}
+        accessibilityLabel={[task.name, amountSpoken, time].filter(Boolean).join(', ')}
         accessibilityHint={checked ? 'Undo completion' : 'Complete task'}
         accessibilityState={{ checked, disabled, busy }} aria-checked={checked}
         disabled={disabled} onPress={() => onToggle(task.id)} style={styles.row}>
@@ -96,7 +107,7 @@ export function SpendTaskList({
             {Array.from({ length: task.amount }, (_, index) => (
               <SpoonIcon key={index} source={checked ? icons.mutedCost : icons.cost} size={12} />
             ))}
-            <Text style={[label, strike, styles.costLabel]}>{spoonCount(task.amount)}</Text>
+            <Text style={[label, strike, styles.costLabel]}>{amountLabel}</Text>
           </View>
         </View>
       </Pressable>
@@ -132,6 +143,9 @@ export function SpendTaskList({
           {overBudget.map(row)}
         </View>
       )}
+      {notice && <View style={styles.feedback}>
+        <Text style={body}>{notice}</Text>
+      </View>}
       {error && <View style={styles.feedback}>
         <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={body}>{error}</Text>
         {canRetry && <AppButton label="Retry" appearance={appearance} onPress={onRetry} />}

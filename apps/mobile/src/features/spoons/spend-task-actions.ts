@@ -1,14 +1,20 @@
 import type { SpoonDay, SpoonStore, SpoonTask, SpoonTaskMutation } from '@/features/spoons/contracts';
+import { getRechargeNotice } from '@/features/spoons/recharge-notice';
 
+// S4-06: recharge tasks show up in the same list as spend tasks. A planned
+// recharge doesn't count toward the over-budget total, since it adds nothing
+// until it's actually done. We don't count on it either: if you plan a nap
+// but haven't taken it, your spend tasks still go over at the same point.
 export function groupSpendTasks({ tasks, balance }: SpoonDay) {
   const planned: SpoonTask[] = [];
   const overBudget: SpoonTask[] = [];
   const completed: SpoonTask[] = [];
   let total = 0;
   for (const task of tasks) {
-    if (task.kind !== 'spend') continue;
     if (task.completion) {
       completed.push(task);
+    } else if (task.kind === 'recharge') {
+      planned.push(task);
     } else {
       total += task.amount;
       (balance !== null && total > balance ? overBudget : planned).push(task);
@@ -29,6 +35,8 @@ type State = {
   error: string | null;
   canRetry: boolean;
   announcement: string;
+  // S4-06: set after a capped or already-full recharge, cleared on the next tap.
+  notice: string | null;
 };
 
 /** Bind one controller to a store and date. Unsubscribe when that scope changes. */
@@ -37,7 +45,9 @@ export function createSpendTaskActions(
   date: string,
   nextId: () => string,
 ) {
-  let state: State = { day: null, warning: null, busy: false, error: null, canRetry: false, announcement: '' };
+  let state: State = {
+    day: null, warning: null, busy: false, error: null, canRetry: false, announcement: '', notice: null,
+  };
   let retry: (() => Promise<void>) | undefined;
   const listeners = new Set<() => void>();
 
@@ -65,7 +75,8 @@ export function createSpendTaskActions(
         ? `${updated.name} ${undoing ? 'undone' : 'completed'}.`
         : 'Today’s tasks changed.';
       const balance = day.balance === null ? 'Today’s spoons are not set.' : `${spoonCount(day.balance)} left.`;
-      update({ day, announcement: `${outcome} ${balance}` });
+      const notice = !undoing && updated ? getRechargeNotice(updated) : null;
+      update({ day, notice, announcement: [outcome, notice, balance].filter(Boolean).join(' ') });
     } catch (error) {
       const code = (error as { code?: string } | null)?.code;
       if (code === 'conflict' || code === 'missing-task') {
@@ -80,7 +91,7 @@ export function createSpendTaskActions(
   async function run(job: () => Promise<void>) {
     if (state.busy) return;
     retry = undefined;
-    update({ busy: true, warning: null, error: null, canRetry: false, announcement: '' });
+    update({ busy: true, warning: null, error: null, canRetry: false, announcement: '', notice: null });
     try {
       await job();
     } finally {
@@ -104,14 +115,16 @@ export function createSpendTaskActions(
     toggle(taskId: string) {
       const { day } = state;
       if (!day || state.busy || state.warning || retry) return;
-      const task = day.tasks.find((item) => item.id === taskId && item.kind === 'spend');
+      // S4-06: recharge tasks go through the same complete/undo/retry path as spend tasks.
+      const task = day.tasks.find((item) => item.id === taskId);
       if (!task) return;
       if (day.balance === null) {
         update({ error: 'Set today’s spoons before completing a task.' });
         return;
       }
       const action = { task, input: { date, taskId, expectedRevision: day.revision, operationId: nextId() } };
-      if (!task.completion && task.amount > day.balance) {
+      // Only spending can go over, so recharge never gets the "Not enough spoons" popup.
+      if (!task.completion && task.kind === 'spend' && task.amount > day.balance) {
         update({ warning: action, error: null });
         return;
       }

@@ -36,7 +36,7 @@ function createPreview(scenario: string | undefined, injectFailure: boolean) {
     let day = await store.getDay(DATE);
     const command = () => ({ date: DATE, expectedRevision: day.revision, operationId: nextId() });
     if (scenario !== 'unanswered') {
-      [day] = await store.setStartingEnergy({ ...command(), amount: scenario === 'low' ? 1 : scenario === 'zero' ? 0 : 5 });
+      [day] = await store.setStartingEnergy({ ...command(), amount: scenario === 'low' ? 1 : scenario === 'zero' ? 0 : scenario === 'recharge' ? 4 : 5 });
     }
     const drafts = [
       { name: 'Change bedsheets', amount: 3 },
@@ -47,6 +47,10 @@ function createPreview(scenario: string | undefined, injectFailure: boolean) {
     ];
     for (const draft of drafts) {
       [day] = await store.createTask({ ...command(), draft: { ...draft, kind: 'spend' } });
+    }
+    if (scenario === 'recharge') {
+      // S4-06: starts at 4/5, so tapping the +3 nap shows "only 1 spoon was restored".
+      [day] = await store.createTask({ ...command(), draft: { name: 'Take a nap', amount: 3, kind: 'recharge' } });
     }
     if (scenario === 'completed') {
       await store.completeTask({ ...command(), taskId: day.tasks[0].id });
@@ -122,7 +126,7 @@ export default function SpendTaskPreview() {
           <View style={[styles.divider, { backgroundColor: border }]} />
           {state.day && fontsLoaded ? <SpendTaskList
             day={state.day} warning={state.warning?.task ?? null} busy={state.busy} error={state.error}
-            canRetry={state.canRetry} announcement={state.announcement} appearance={appearance} accent={accent} border={border}
+            canRetry={state.canRetry} announcement={state.announcement} notice={state.notice} appearance={appearance} accent={accent} border={border}
             onToggle={actions.toggle} onConfirm={actions.confirm} onCancel={actions.cancel} onRetry={actions.retry}
           /> : <View style={styles.feedback}>
             <Text style={label} accessibilityRole={state.error ? 'alert' : undefined} accessibilityLiveRegion="polite">{state.error ?? 'Loading today’s spoons…'}</Text>

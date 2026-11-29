@@ -21,13 +21,13 @@ async function setup(balance = 5, amounts = [3, 2, 1]) {
   return { ...sample, actions, input, nextId, task: day.tasks[0] };
 }
 
-test('planned spending uses the running total in order and ignores recharge and completed tasks', async () => {
+test('planned spending uses the running total in order; recharge and completed tasks do not count toward it', async () => {
   const { actions } = await setup(5, [3, 2, 3, 1]);
   const day = actions.getSnapshot().day;
   const recharge = { ...day.tasks[0], id: 'recharge', kind: 'recharge' };
   const completed = { ...day.tasks[0], id: 'done', completion: { appliedChange: -1 } };
   const groups = groupSpendTasks({ ...day, tasks: [recharge, completed, ...day.tasks] });
-  assert.deepEqual(groups.planned.map((task) => task.amount), [3, 2]);
+  assert.deepEqual(groups.planned.map((task) => task.id), ['recharge', day.tasks[0].id, day.tasks[1].id]);
   assert.deepEqual(groups.overBudget.map((task) => task.amount), [3, 1]);
   assert.deepEqual(groups.completed.map((task) => task.id), ['done']);
   const { actions: smaller } = await setup(5, [3, 3, 1]);
