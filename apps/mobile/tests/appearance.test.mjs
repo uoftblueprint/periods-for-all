@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Colors } from '../src/constants/theme.ts';
+import { Colors, DarkHighContrastColors } from '../src/constants/theme.ts';
 import { getAppearance } from '../src/features/settings/appearance.ts';
 
 const base = { textSize: 'standard', colorScheme: 'light', reduceMotion: false };
@@ -16,6 +16,15 @@ test('colour scheme selects the existing palette', () => {
   assert.equal(getAppearance({ ...base, colorScheme: 'light' }).colors, Colors.light);
   assert.equal(getAppearance({ ...base, colorScheme: 'dark' }).colors, Colors.dark);
   assert.equal(getAppearance({ ...base, colorScheme: 'highContrast' }).colors, Colors.highContrast);
+});
+
+test('device brightness and contrast independently select the spoon palette', () => {
+  assert.equal(getAppearance(base, 'light', false).colors, Colors.light);
+  assert.equal(getAppearance(base, 'dark', false).colors, Colors.dark);
+  assert.equal(getAppearance(base, 'light', true).colors, Colors.highContrast);
+  assert.equal(getAppearance(base, 'dark', true).colors, DarkHighContrastColors);
+  assert.equal(getAppearance({ ...base, colorScheme: 'highContrast' }, 'dark').colors, DarkHighContrastColors);
+  assert.equal(getAppearance({ ...base, colorScheme: 'dark' }, 'light', true).colors, DarkHighContrastColors);
 });
 
 test('reduce motion is passed through unchanged', () => {
@@ -53,9 +62,8 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-for (const scheme of ['light', 'dark', 'highContrast']) {
+for (const [scheme, c] of Object.entries({ ...Colors, darkHighContrast: DarkHighContrastColors })) {
   test(`${scheme} text meets WCAG AA (4.5:1) on every surface`, () => {
-    const c = Colors[scheme];
     for (const surface of ['background', 'backgroundElement', 'backgroundSelected']) {
       for (const text of ['text', 'textSecondary']) {
         const ratio = contrast(c[text], c[surface]);

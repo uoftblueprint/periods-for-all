@@ -9,6 +9,8 @@ type SpoonOverviewProps = {
     day: SpoonDay | null;
     appearance: Appearance;
     onSaveStartingEnergy: (amount: number) => Promise<void>;
+    loadError?: boolean;
+    onRetryLoad?: () => void;
 };
 
 const fullSpoon = require('../../../assets/images/spoon-full.png');
@@ -28,13 +30,13 @@ type EnergyPickerProps = {
 };
 
 function EnergyPicker({ appearance, initialEnergy, onSave, onCancel }: EnergyPickerProps) {
-    const [draft, setDraft] = useState(initialEnergy ?? 0);
+    const [draft, setDraft] = useState(initialEnergy);
     const [saving, setSaving] = useState(false);
     const [failed, setFailed] = useState(false);
     const textStyle = { color: appearance.colors.text, fontSize: 16 * appearance.fontScale };
 
     async function save() {
-        if (saving) return;
+        if (saving || draft === null) return;
         setSaving(true);
         setFailed(false);
         try {
@@ -49,24 +51,24 @@ function EnergyPicker({ appearance, initialEnergy, onSave, onCancel }: EnergyPic
     return (
         <View style={{ gap: onCancel ? 16 : 8 }}>
             <Text style={textStyle} accessibilityRole="header">
-                {onCancel ? 'Edit spoons' : 'How many energy spoons do you have today?'} · {draft} of 5
+                {onCancel ? 'Edit spoons' : 'How many energy spoons do you have today?'}{draft === null ? '' : ' · ' + draft + ' of 5'}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4 }}>
                 {positions.map(amount => (
                     <Pressable key={amount} disabled={saving} accessibilityRole="button"
                         accessibilityLabel={amount === 1 ? '1 spoon' : amount + ' spoons'}
-                        accessibilityHint={draft === amount ? 'Tap again to select zero spoons' : undefined}
                         accessibilityState={{ selected: draft === amount, disabled: saving }}
-                        onPress={() => setDraft(draft === amount ? 0 : amount)}>
-                        <SpoonImage filled={amount <= draft} />
+                        onPress={() => setDraft(amount)}>
+                        <SpoonImage filled={draft !== null && amount <= draft} />
                     </Pressable>
                 ))}
             </View>
+            <AppButton appearance={appearance} label="None" selected={draft === 0} disabled={saving} onPress={() => setDraft(0)} />
             {failed && <Text style={textStyle} accessibilityRole="alert">Couldn't save your spoons. Try again.</Text>}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4 }}>
                 {onCancel && <View style={{ flexGrow: 1, flexBasis: 110 }}><AppButton appearance={appearance} label="Cancel" disabled={saving} onPress={onCancel} /></View>}
                 <View style={{ flexGrow: 1, flexBasis: 140 }}><AppButton appearance={appearance} label={saving ? 'Saving…' : failed ? 'Retry' : onCancel ? 'Save Changes' : 'Continue'}
-                    busy={saving} onPress={save} /></View>
+                    disabled={draft === null} busy={saving} onPress={save} /></View>
             </View>
         </View>
     );
@@ -95,7 +97,8 @@ function DailyOverview({ day, appearance, onSaveStartingEnergy }: SpoonOverviewP
             )}
             {day.startingEnergy !== null && <AppButton appearance={appearance} label="Edit Spoons" onPress={() => { measureOverview(); setEditing(true); }} />}
             {(editing || day.startingEnergy === null) && (
-                <Modal transparent animationType={appearance.reduceMotion ? 'none' : 'fade'}>
+                <Modal transparent animationType={appearance.reduceMotion ? 'none' : 'fade'}
+                    onRequestClose={editing ? () => setEditing(false) : () => {}}>
                     <ScrollView style={{ backgroundColor: appearance.colors.textSecondary + '99' }}
                         contentContainerStyle={editing ? { paddingTop: Math.max(0, bounds.y) } : { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
                         <View style={[{ backgroundColor: appearance.colors.background }, editing
@@ -117,6 +120,15 @@ function DailyOverview({ day, appearance, onSaveStartingEnergy }: SpoonOverviewP
 
 export function SpoonOverview(props: SpoonOverviewProps) {
     if (props.day === null) {
+        if (props.loadError) {
+            const { appearance } = props;
+            return <View style={{ backgroundColor: appearance.colors.background, padding: 20, gap: 8 }}>
+                <Text accessibilityRole="alert" style={{ color: appearance.colors.text, fontSize: 16 * appearance.fontScale }}>
+                    Couldn't load today's spoons.
+                </Text>
+                {props.onRetryLoad && <AppButton appearance={appearance} label="Try again" onPress={props.onRetryLoad} />}
+            </View>;
+        }
         return <Text accessibilityLiveRegion="polite" 
             style={{ color: props.appearance.colors.text,
                 backgroundColor: props.appearance.colors.background, padding: 20, fontSize: 16 * props.appearance.fontScale }}>

@@ -10,6 +10,20 @@ const day: SpoonDay = { date: '2026-11-22', startingEnergy: null, balance: null,
 const save = () => jest.fn<(amount: number) => Promise<void>>().mockResolvedValue(undefined);
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 
+test('a failed load offers a retry and clears the alert when loading resumes', () => {
+    const onRetryLoad = jest.fn<() => void>();
+    const view = (loadError: boolean) => <SpoonOverview appearance={appearance} day={null}
+        loadError={loadError} onRetryLoad={onRetryLoad} onSaveStartingEnergy={save()} />;
+    const { rerender } = render(view(true));
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryByText(/Loading today's spoons/)).toBeNull();
+    press('Try again');
+    expect(onRetryLoad).toHaveBeenCalledTimes(1);
+    rerender(view(false));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText(/Loading today's spoons/)).toBeTruthy();
+});
+
 test.each([0, 5])('only records %i after Continue', async amount => {
     const onSave = save();
     const view = (record: SpoonDay | null) => <SpoonOverview appearance={appearance} day={record} onSaveStartingEnergy={onSave} />;
@@ -17,7 +31,12 @@ test.each([0, 5])('only records %i after Continue', async amount => {
     expect(screen.getByText(/Loading today's spoons/)).toBeTruthy();
     expect(screen.queryByText('Continue')).toBeNull();
     rerender(view(day));
-    if (amount) press('5 spoons');
+    expect(screen.getByRole('button', { name: 'Continue', disabled: true })).toBeTruthy();
+    press('Continue');
+    expect(onSave).not.toHaveBeenCalled();
+    const choice = amount === 0 ? 'None' : '5 spoons';
+    press(choice);
+    expect(screen.getByRole('button', { name: choice, selected: true })).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
     press('Continue');
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(amount));
