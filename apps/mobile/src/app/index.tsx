@@ -20,6 +20,8 @@ export default function StartScreen() {
       <Link href={'/period-editor-preview' as Href}>Open period editor preview</Link>
       <Link href="/symptoms-preview">Open symptoms preview</Link>
       <Link href="/daily-log-preview">Open daily log preview</Link>
+      {/* TODO(S4-09): Remove this temporary preview link when production task routing lands. */}
+      <Link href={'/spoon-tasks-preview' as Href}>Open spoon task preview (S4-09 has to remove it)</Link>
     </PreviewScreen>
   );
 }
