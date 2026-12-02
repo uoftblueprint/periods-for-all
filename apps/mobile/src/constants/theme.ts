@@ -39,6 +39,14 @@ export const Colors: Readonly<Record<Settings['colorScheme'], Palette>> = {
   },
 };
 
+export const DarkHighContrastColors: Palette = {
+  text: '#FFFFFF',
+  background: '#000000',
+  backgroundElement: '#303030',
+  backgroundSelected: '#00506A',
+  textSecondary: '#F2F2F2',
+};
+
 export const OnboardingColors = {
   brand: '#A90D02',
   brandPressed: '#7D1912',
