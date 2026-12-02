@@ -1,4 +1,4 @@
-import { SpoonStoreError, type SpoonTaskKind } from '@/features/spoons/contracts';
+import { SpoonStoreError, type SpoonEffect, type SpoonTaskKind } from '@/features/spoons/contracts';
 
 export const MAX_SPOONS = 5;
 
@@ -17,6 +17,16 @@ export function getAppliedChange(balance: number, requestedChange: number): numb
   return boundSpoonBalance(balance + requestedChange) - balance;
 }
 
+/** Apply only the spend or recharge that fits within 0–5 and record that actual change for undo. */
 export function getCompletionChange(balance: number, kind: SpoonTaskKind, amount: number): number {
   return getAppliedChange(balance, kind === 'spend' ? -amount : amount);
+}
+
+export function getUndoChange(balance: number, completionChange: number): number {
+  return getAppliedChange(balance, -completionChange);
+}
+
+export function getBalanceAfterStartingEnergyEdit(startingEnergy: number, effects: readonly SpoonEffect[]): number {
+  const netChange = effects.reduce((sum, effect) => sum + effect.appliedChange, 0);
+  return boundSpoonBalance(startingEnergy + netChange);
 }

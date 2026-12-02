@@ -1,7 +1,11 @@
 import type { LocalDate } from '@/features/health/contracts';
 
-export type SpoonTaskKind = 'spend' | 'recharge';
-export type SpoonPriority = 'low' | 'medium' | 'high';
+export const SPOON_TASK_KINDS = ['spend', 'recharge'] as const;
+export const SPOON_PRIORITIES = ['low', 'medium', 'high'] as const;
+
+export type SpoonTaskKind = (typeof SPOON_TASK_KINDS)[number];
+export type SpoonPriority = (typeof SPOON_PRIORITIES)[number];
+export type SpoonSubtask = { id: string; name: string; done: boolean };
 
 export type SpoonTaskDraft = {
   date?: LocalDate;
@@ -11,7 +15,7 @@ export type SpoonTaskDraft = {
   time?: string;
   priority?: SpoonPriority;
   notes?: string;
-  subtasks?: readonly { id: string; name: string; done: boolean }[];
+  subtasks?: readonly SpoonSubtask[];
 };
 
 export type SpoonEffect = {
@@ -46,6 +50,7 @@ export type SpoonMutation = {
 export type SpoonTaskMutation = SpoonMutation & { taskId: string };
 export type SpoonUpdate = SpoonTaskMutation & {
   draft: SpoonTaskDraft;
+  /** Required when the draft moves the task to a different day. */
   expectedDestinationRevision?: number;
 };
 export type SpoonMove = SpoonTaskMutation & {
@@ -53,10 +58,12 @@ export type SpoonMove = SpoonTaskMutation & {
   expectedDestinationRevision: number;
 };
 
-export class SpoonStoreError extends Error {
-  readonly code: 'validation' | 'conflict' | 'missing-task' | 'unanswered-energy' | 'unavailable';
+export type SpoonStoreErrorCode = 'validation' | 'conflict' | 'missing-task' | 'unanswered-energy' | 'unavailable';
 
-  constructor(code: SpoonStoreError['code'], message: string) {
+export class SpoonStoreError extends Error {
+  readonly code: SpoonStoreErrorCode;
+
+  constructor(code: SpoonStoreErrorCode, message: string) {
     super(message);
     this.code = code;
     this.name = 'SpoonStoreError';

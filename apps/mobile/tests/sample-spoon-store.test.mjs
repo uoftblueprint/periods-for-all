@@ -44,13 +44,13 @@ test('task details round-trip and caller mutations cannot change saved data', as
   assert.deepEqual(deleted.tasks, []);
 });
 
-test('invalid dates, names, and amounts leave the day untouched', async () => {
+test('invalid task fields and amounts leave the day untouched', async () => {
   const { store } = setup();
   for (const amount of [-1, 6, 1.5, NaN, Infinity]) {
     await assert.rejects(choose(store, amount), { code: 'validation' });
     await assert.rejects(store.createTask(create('invalid', 0, { amount })), { code: 'validation' });
   }
-  for (const fields of [{ name: ' ' }, { date: '2026-02-30' }, { time: '24:05' }, {
+  for (const fields of [{ name: ' ' }, { date: '2026-02-30' }, { time: '24:05' }, { kind: 'rest' }, { priority: 'urgent' }, {
     subtasks: [{ id: 'same', name: 'One', done: false }, { id: 'same', name: 'Two', done: false }],
   }]) {
     await assert.rejects(store.createTask(create('invalid', 0, fields)), { code: 'validation' });
@@ -127,6 +127,22 @@ test('starting-energy edits keep effects and completed tasks require undo before
   assert.deepEqual(deleted.tasks, []);
 });
 
+test('undo restores the full amount spent after a starting-energy edit clamps the balance', async () => {
+  const { store } = setup();
+  const [started] = await choose(store, 3);
+  const [planned] = await store.createTask(create('add', started.revision, { amount: 2 }));
+  const taskId = planned.tasks[0].id;
+  const [completed] = await store.completeTask({ ...mutation('finish', planned.revision), taskId });
+  assert.equal(completed.balance, 1);
+  const [edited] = await choose(store, 1, completed.revision);
+  assert.equal(edited.balance, 0);
+
+  const [undone] = await store.undoCompletion({ ...mutation('undo', edited.revision), taskId });
+  assert.equal(undone.startingEnergy, 1);
+  assert.equal(undone.balance, 2);
+  assert.equal(undone.effects.at(-1).appliedChange, 2);
+});
+
 test('failed reads and writes are retryable and leave atomic effects intact', async () => {
   const { store, failNextRead, failNextWrite } = setup();
   await choose(store, 3);
@@ -184,8 +200,10 @@ test('the next local day starts unanswered and rollover moves only the selected 
   assert.deepEqual(await store.listUnfinishedPreviousTasks(today), []);
   const tomorrow = '2026-11-20';
   const update = { ...mutation('reschedule', 1), taskId, draft: { ...draft, date: tomorrow } };
-  await assert.rejects(store.updateTask(update), { code: 'conflict' });
+  await assert.rejects(store.updateTask(update), { code: 'validation', message: /destination revision is required/ });
+  await assert.rejects(store.updateTask({ ...update, expectedDestinationRevision: 1 }), { code: 'conflict' });
   assert.deepEqual(await store.getDay(today), newDay);
+  assert.deepEqual((await store.getDay(tomorrow)).tasks, []);
   const [source, destination] = await store.updateTask({ ...update, expectedDestinationRevision: 0 });
   assert.deepEqual(source.tasks, []);
   assert.equal(destination.tasks[0].id, taskId);
@@ -221,6 +239,11 @@ test('fixture states are opt-in and readable through the shared interface', asyn
   const planned = await get('planned').getDay(today);
   assert.ok(planned.tasks.some((task) => task.amount <= planned.balance));
   assert.ok(planned.tasks.some((task) => task.amount > planned.balance));
+  const [walk] = planned.tasks;
+  assert.equal(walk.time, '08:30');
+  assert.equal(walk.priority, 'medium');
+  assert.equal(walk.notes, 'Bring water');
+  assert.deepEqual(walk.subtasks, [{ id: 'sample-walk-water', name: 'Fill water bottle', done: false }]);
   const activity = await get('activity').getDay(today);
   assert.deepEqual(activity.effects.map(({ requestedAmount, appliedChange }) => [requestedAmount, appliedChange]), [[1, -1], [3, 1]]);
   assert.equal((await get('previous').listUnfinishedPreviousTasks(today))[0].date, yesterday);

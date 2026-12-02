@@ -1,7 +1,10 @@
-import { addDays, formatDate, parseDate } from '@/features/calendar/calendar-dates';
-import { boundSpoonBalance, getAppliedChange, getCompletionChange, validateSpoonAmount } from '@/features/spoons/balance';
+import { formatDate, parseDate } from '@/features/calendar/calendar-dates';
+import { isOnOrAfter, shiftDay } from '@/features/health/local-date';
 import {
-  SpoonStoreError, type SpoonDay, type SpoonEffect,
+  getBalanceAfterStartingEnergyEdit, getCompletionChange, getUndoChange, validateSpoonAmount,
+} from '@/features/spoons/balance';
+import {
+  SPOON_PRIORITIES, SPOON_TASK_KINDS, SpoonStoreError, type SpoonDay, type SpoonEffect,
   type SpoonStore, type SpoonTask, type SpoonTaskDraft, type SpoonTaskMutation,
 } from '@/features/spoons/contracts';
 
@@ -39,13 +42,13 @@ function validateDraft(draft: SpoonTaskDraft): void {
   if (typeof draft.name !== 'string' || !draft.name.trim()) {
     throw new SpoonStoreError('validation', 'Enter a task name.');
   }
-  if (draft.kind !== 'spend' && draft.kind !== 'recharge') {
+  if (!SPOON_TASK_KINDS.includes(draft.kind)) {
     throw new SpoonStoreError('validation', 'Choose spend or recharge.');
   }
   if (draft.time !== undefined && (typeof draft.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.time))) {
     throw new SpoonStoreError('validation', 'Choose a valid local time.');
   }
-  if (draft.priority !== undefined && !['low', 'medium', 'high'].includes(draft.priority)) {
+  if (draft.priority !== undefined && !SPOON_PRIORITIES.includes(draft.priority)) {
     throw new SpoonStoreError('validation', 'Choose a valid priority.');
   }
   if (draft.notes !== undefined && typeof draft.notes !== 'string') {
@@ -93,7 +96,7 @@ export function createSampleSpoonStore({ now = () => new Date(), createId, fixtu
 
   const current = (date: string) => days.get(date) ?? emptyDay(date);
 
-  function checkRevision(date: string, expectedRevision: number | undefined): SpoonDay {
+  function checkRevision(date: string, expectedRevision: number): SpoonDay {
     validateDate(date);
     const day = current(date);
     if (day.revision !== expectedRevision) {
@@ -179,7 +182,7 @@ export function createSampleSpoonStore({ now = () => new Date(), createId, fixtu
         throw new SpoonStoreError('unanswered-energy', 'Set starting energy before completing a task.');
       }
       const appliedChange = task.completion
-        ? getAppliedChange(day.balance, -task.completion.appliedChange)
+        ? getUndoChange(day.balance, task.completion.appliedChange)
         : getCompletionChange(day.balance, task.kind, task.amount);
       const effect = { taskId: task.id, kind, requestedAmount: task.amount, appliedChange, at: time.toISOString() };
       const updatedTask = { ...task, completion: kind === 'complete' ? effect : null };
@@ -201,8 +204,8 @@ export function createSampleSpoonStore({ now = () => new Date(), createId, fixtu
       const day = checkRevision(request.date, request.expectedRevision);
       validateSpoonAmount(request.amount);
       if (day.startingEnergy === request.amount) return [day];
-      const netChange = day.effects.reduce((sum, effect) => sum + effect.appliedChange, 0);
-      return [{ ...day, startingEnergy: request.amount, balance: boundSpoonBalance(request.amount + netChange) }];
+      const balance = getBalanceAfterStartingEnergyEdit(request.amount, day.effects);
+      return [{ ...day, startingEnergy: request.amount, balance }];
     }),
     createTask: (input) => write('createTask', input, (request, time) => {
       const { draft } = request;
@@ -224,8 +227,13 @@ export function createSampleSpoonStore({ now = () => new Date(), createId, fixtu
       const { draft } = request;
       validateDraft(draft);
       const date = draft.date === undefined ? day.date : draft.date;
-      const target = date === day.date ? day : checkRevision(date, request.expectedDestinationRevision);
-      return saveTask(day, target, { ...draft, id: task.id, name: draft.name.trim(), date, completion: null });
+      const updatedTask = { ...draft, id: task.id, name: draft.name.trim(), date, completion: null };
+      if (date === day.date) return saveTask(day, day, updatedTask);
+      if (request.expectedDestinationRevision === undefined) {
+        throw new SpoonStoreError('validation', 'A destination revision is required to move this task to another day.');
+      }
+      const target = checkRevision(date, request.expectedDestinationRevision);
+      return saveTask(day, target, updatedTask);
     }),
     deleteTask: (input) => write('deleteTask', input, (request) => {
       const day = checkRevision(request.date, request.expectedRevision);
@@ -237,7 +245,7 @@ export function createSampleSpoonStore({ now = () => new Date(), createId, fixtu
     listUnfinishedPreviousTasks: (today) => read(() => {
       validateDate(today);
       return [...days.values()]
-        .filter((day) => day.date < today)
+        .filter((day) => !isOnOrAfter(day.date, today))
         .sort((a, b) => b.date.localeCompare(a.date))
         .flatMap((day) => day.tasks.filter((task) => task.completion === null));
     }),
@@ -245,7 +253,7 @@ export function createSampleSpoonStore({ now = () => new Date(), createId, fixtu
       const day = checkRevision(request.date, request.expectedRevision);
       const task = taskForEdit(day, request.taskId);
       const today = localDate(time);
-      if (day.date >= today) {
+      if (isOnOrAfter(day.date, today)) {
         throw new SpoonStoreError('validation', 'Choose an unfinished task from an earlier day.');
       }
       checkTargetDate(today, request.destinationDate);
@@ -269,12 +277,20 @@ function sampleDay(fixture: NonNullable<Options['fixture']>, time: Date): SpoonD
   const task = (id: string, name: string, kind: SpoonTask['kind'], amount: number, date = today): SpoonTask =>
     ({ id, date, name, kind, amount, completion: null });
   if (fixture === 'previous') {
-    const previous = addDays(calendarDay(time), -1);
-    const date = formatDate(previous, previous.day);
+    const date = shiftDay(today, -1);
     return { ...day, date, tasks: [task('sample-previous', 'Water plants', 'spend', 1, date)] };
   }
   if (fixture === 'planned') {
-    const tasks = [task('sample-walk', 'Take a walk', 'spend', 1), task('sample-laundry', 'Do laundry', 'spend', 5)];
+    const tasks: SpoonTask[] = [
+      {
+        ...task('sample-walk', 'Take a walk', 'spend', 1),
+        time: '08:30',
+        priority: 'medium',
+        notes: 'Bring water',
+        subtasks: [{ id: 'sample-walk-water', name: 'Fill water bottle', done: false }],
+      },
+      task('sample-laundry', 'Do laundry', 'spend', 5),
+    ];
     return { ...day, startingEnergy: 3, balance: 3, tasks };
   }
   let balance = 5;
