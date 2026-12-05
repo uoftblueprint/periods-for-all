@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Colors, OnboardingColors, Spacing } from '@/constants/theme';
@@ -20,7 +21,10 @@ export type MonthCalendarProps = {
 };
 
 const ACCENT = OnboardingColors.brand;
-const PERIOD = '#F84244';
+const PERIOD_BAR_COLOR = '#F8453E';
+const PERIOD_BAR_HEIGHT = 14.667;
+const PERIOD_CAP_RADIUS = PERIOD_BAR_HEIGHT / 2;
+const PERIOD_DROP_SIZE = 10.667;
 const ON_ACCENT = OnboardingColors.white;
 
 /**
@@ -173,7 +177,7 @@ function DayCell({ date, isToday, isSelected, periodDates, onPress, appearance, 
   // Capped so the circle doesn't outgrow its column at the largest text sizes.
   const circleSize = Math.min(32 * fontScale, 40);
   // The dark-red outline is too faint on a black background, so dark mode uses the lighter red.
-  const outlineColor = colors === Colors.dark ? PERIOD : ACCENT;
+  const outlineColor = colors === Colors.dark ? '#F84244' : ACCENT;
 
   const label = [describeDate(parts), isToday && 'today', isSelected && 'selected', isPeriod && 'period day']
     .filter(Boolean)
@@ -205,12 +209,22 @@ function DayCell({ date, isToday, isSelected, periodDates, onPress, appearance, 
       </View>
       <View
         style={{
-          alignSelf: 'stretch', height: 9, marginTop: Spacing.half,
-          backgroundColor: isPeriod ? PERIOD : 'transparent',
-          borderTopLeftRadius: startsBar ? 2 : 0, borderBottomLeftRadius: startsBar ? 2 : 0,
-          borderTopRightRadius: endsBar ? 2 : 0, borderBottomRightRadius: endsBar ? 2 : 0,
-        }}
-      />
+          alignSelf: 'stretch', height: PERIOD_BAR_HEIGHT, justifyContent: 'center', paddingLeft: 4,
+          backgroundColor: isPeriod ? PERIOD_BAR_COLOR : 'transparent',
+          marginLeft: startsBar ? 8 : 0, marginRight: endsBar ? 8 : 0,
+          borderTopLeftRadius: startsBar ? PERIOD_CAP_RADIUS : 0,
+          borderBottomLeftRadius: startsBar ? PERIOD_CAP_RADIUS : 0,
+          borderTopRightRadius: endsBar ? PERIOD_CAP_RADIUS : 0,
+          borderBottomRightRadius: endsBar ? PERIOD_CAP_RADIUS : 0,
+        }}>
+        {startsBar && <Image
+          accessible={false}
+          contentFit="contain"
+          source={require('@/assets/images/calendar-period-start-drop.svg')}
+          style={{ width: PERIOD_DROP_SIZE, height: PERIOD_DROP_SIZE }}
+          testID="period-start-drop"
+        />}
+      </View>
     </Pressable>
   );
 }
