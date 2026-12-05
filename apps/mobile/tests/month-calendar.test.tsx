@@ -24,10 +24,12 @@ function setup(overrides: Partial<MonthCalendarProps> = {}) {
 
 const day = (n: number) => screen.getByLabelText(new RegExp(`October ${n}, 2026`));
 
-test('tapping a date reports its full local date', () => {
+test('tapping a date in either month reports its full local date', () => {
   const { props } = setup();
   fireEvent.press(day(20));
   expect(props.onSelectDate).toHaveBeenCalledWith('2026-10-20');
+  fireEvent.press(screen.getByLabelText(/November 1, 2026/));
+  expect(props.onSelectDate).toHaveBeenLastCalledWith('2026-11-01');
 });
 
 test('period marking stays on Oct 5–9 when the selection changes', () => {

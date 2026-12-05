@@ -37,7 +37,7 @@ export default function CalendarPreview() {
         onPress={() => setPeriodDates(periodDates.length ? [] : SAMPLE_PERIOD)}
       />
 
-      <View style={{ backgroundColor: appearance.colors.background, padding: 16, borderRadius: 12 }}>
+      <View style={{ height: 650, backgroundColor: appearance.colors.background, borderRadius: 12 }}>
         <MonthCalendar
           month={month}
           selectedDate={selectedDate}

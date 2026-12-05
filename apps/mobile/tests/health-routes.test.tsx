@@ -43,7 +43,9 @@ jest.mock('expo-router/react-navigation', () => ({
 jest.mock('@/features/settings/settings-provider', () => ({
   useSettings: () => ({ settings: require('@/foundation/contracts').defaultSettings }),
 }));
-jest.mock('@/features/calendar/month-calendar', () => ({ MonthCalendar: (p: any) => mockCalendar(p) }));
+jest.mock('@/features/calendar/month-calendar', () => ({
+  MonthCalendar: (p: any) => { mockCalendar(p); return p.children; },
+}));
 // Replace the other tickets' screens with recorders, and fix "today", so these tests check only the wiring.
 jest.mock('@/features/health/health-routes', () => ({
   ...(jest.requireActual('@/features/health/health-routes') as object),
@@ -103,15 +105,17 @@ beforeEach(() => {
   mockRouter.canGoBack.mockImplementation(() => true);
 });
 
-test('calendar loads the visible month plus edge days and passes marks to MonthCalendar', async () => {
+test('calendar loads both visible months and waits for a date selection', async () => {
   const store = fakeStore();
   renderWithStore(<CalendarRoute />, store);
   await waitFor(() => expect(mockCalendar).toHaveBeenCalled());
 
-  expect(store.getPeriodDays).toHaveBeenCalledWith('2026-10-31', '2026-12-01');
+  expect(store.getPeriodDays).toHaveBeenCalledWith('2026-10-31', '2027-01-01');
   expect(lastProps(mockCalendar)).toMatchObject({
-    month: '2026-11', today: '2026-11-15', selectedDate: '2026-11-15', periodDates: ['2026-11-14', '2026-11-15'],
+    month: '2026-11', today: '2026-11-15', selectedDate: null, periodDates: ['2026-11-14', '2026-11-15'],
   });
+  expect(store.getDailyLog).not.toHaveBeenCalled();
+  act(() => { lastProps(mockCalendar).onSelectDate('2026-11-15'); });
   await waitFor(() => expect(mockDayDetails).toHaveBeenCalled());
   expect(lastProps(mockDayDetails)).toMatchObject({ log: emptyLog('2026-11-15'), isPeriodDay: true, today: '2026-11-15' });
 });
@@ -134,7 +138,7 @@ test('a late result for a previously selected day never replaces the newer day',
   const getDailyLog = jest.fn(async (date: string) => emptyLog(date));
   const store = fakeStore({ getDailyLog });
   renderWithStore(<CalendarRoute />, store);
-  await waitFor(() => expect(mockDayDetails).toHaveBeenCalled());
+  await waitFor(() => expect(mockCalendar).toHaveBeenCalled());
 
   getDailyLog.mockImplementationOnce(() => slowDay.promise); // Nov 3 is slow
   act(() => { lastProps(mockCalendar).onSelectDate('2026-11-03'); });
@@ -161,23 +165,32 @@ test('switching account never shows the previous account’s records', async () 
   expect(createStore).toHaveBeenCalledWith('user-b');
 });
 
-test('coming back to the calendar reloads marks and day details', async () => {
-  const store = fakeStore();
+test('coming back to the calendar reloads marks and the selected day in the second month', async () => {
+  const date = '2026-12-04';
+  const getDailyLog = jest.fn<HealthStore['getDailyLog']>()
+    .mockResolvedValueOnce(emptyLog(date))
+    .mockResolvedValueOnce({ ...emptyLog(date), mood: 'happy', flow: 'none' });
+  const store = fakeStore({ getDailyLog });
   renderWithStore(<CalendarRoute />, store);
-  await waitFor(() => expect(mockDayDetails).toHaveBeenCalled());
+  await waitFor(() => expect(mockCalendar).toHaveBeenCalled());
+  act(() => { lastProps(mockCalendar).onSelectDate(date); });
+  await waitFor(() => expect(lastProps(mockDayDetails).log).toEqual(emptyLog(date)));
   expect(store.getPeriodDays).toHaveBeenCalledTimes(1);
 
   act(() => { mockFocus.current!(); });
   await waitFor(() => expect(store.getPeriodDays).toHaveBeenCalledTimes(2));
-  await waitFor(() => expect(store.getDailyLog).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(lastProps(mockDayDetails).log).toMatchObject({ date, mood: 'happy', flow: 'none' }));
+  expect(getDailyLog.mock.calls).toEqual([[date], [date]]);
 });
 
 test('closing day details hides them until a day is picked again', async () => {
   renderWithStore(<CalendarRoute />, fakeStore());
+  await waitFor(() => expect(mockCalendar).toHaveBeenCalled());
+  act(() => { lastProps(mockCalendar).onSelectDate('2026-11-15'); });
   await waitFor(() => expect(mockDayDetails).toHaveBeenCalled());
 
   act(() => { lastProps(mockDayDetails).onClose(); });
-  expect(await screen.findByText('Select a day to see what was recorded.')).toBeTruthy();
+  expect(lastProps(mockCalendar).selectedDate).toBeNull();
 
   const before = mockDayDetails.mock.calls.length;
   act(() => { lastProps(mockCalendar).onSelectDate('2026-11-03'); });
@@ -187,6 +200,8 @@ test('closing day details hides them until a day is picked again', async () => {
 
 test('navigation passes only the month or date, never health answers', async () => {
   renderWithStore(<CalendarRoute />, fakeStore());
+  await waitFor(() => expect(mockCalendar).toHaveBeenCalled());
+  act(() => { lastProps(mockCalendar).onSelectDate('2026-11-15'); });
   await waitFor(() => expect(mockDayDetails).toHaveBeenCalled());
 
   act(() => { lastProps(mockCalendar).onEditPeriodDates(); });

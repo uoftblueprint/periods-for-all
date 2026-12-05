@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { router } from 'expo-router';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { AppButton } from '@/components/app-button';
-import { addDays, daysInMonth, formatDate, parseMonth } from '@/features/calendar/calendar-dates';
+import { addDays, addMonths, daysInMonth, formatDate, parseMonth } from '@/features/calendar/calendar-dates';
 import type { Appearance } from '@/features/settings/appearance';
 import type { HealthStore } from './contracts';
 import { createDemoHealthStore } from './demo-health-store';
@@ -148,14 +148,14 @@ export function localToday(now: Date = new Date()): string {
 }
 
 /**
- * Dates to load for a calendar month. Includes the day before the 1st and the day after
- * the last, so a period running across a month edge is drawn as one continuous bar.
+ * Load whole months plus one day at each edge, so period bars continue across month boundaries.
  */
-export function visibleRange(month: string): { from: string; to: string } {
+export function visibleRange(month: string, monthCount = 1): { from: string; to: string } {
   const ym = parseMonth(month);
   if (!ym) throw new Error(`Not a month: ${month}`);
   const first = addDays({ ...ym, day: 1 }, -1);
-  const last = addDays({ ...ym, day: daysInMonth(ym) }, 1);
+  const lastMonth = addMonths(ym, monthCount - 1);
+  const last = addDays({ ...lastMonth, day: daysInMonth(lastMonth) }, 1);
   return { from: formatDate(first, first.day), to: formatDate(last, last.day) };
 }
 
