@@ -71,7 +71,7 @@ function AuthRoutes({ session }: { session: ReturnType<typeof createSessionAuth>
       <Stack.Protected guard={auth.status === 'signedIn' && matchesUser}>
         <Stack.Screen name="home" />
         {/* S3-08: real health routes, signed-in users only. */}
-        <Stack.Screen name="calendar" />
+        <Stack.Screen name="calendar" options={{ headerTitle: 'Calendar', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="period-edit" />
         <Stack.Screen name="daily-log" />
         {/* S3-10: optional period setup, opened after display setup or from home. */}

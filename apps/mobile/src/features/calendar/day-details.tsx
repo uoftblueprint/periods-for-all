@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useFonts } from 'expo-font';
 import { AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold } from '@expo-google-fonts/atkinson-hyperlegible';
@@ -16,6 +16,7 @@ export type DayDetailsProps = {
   isPeriodDay: boolean;
   today: string;
   appearance: Appearance;
+  calendarSheet?: boolean;
   onEdit: (date: string) => void;
   onClose: () => void;
 };
@@ -53,14 +54,15 @@ const symptomImages = new Map<string, number>([
   ['lowMotivation', require('@/assets/images/day-details/symptom-lowMotivation.svg')],
 ]);
 
-export function DayDetails({ log, isPeriodDay, today, appearance, onEdit, onClose }: DayDetailsProps) {
+export function DayDetails({ log, isPeriodDay, today, appearance, calendarSheet = false, onEdit, onClose }: DayDetailsProps) {
   const [fontLoaded] = useFonts({
     AtkinsonHyperlegible_400Regular,
     AtkinsonHyperlegible_700Bold,
   });
-  const [expanded, setExpanded] = useState(false);
+  const [expandedOverride, setExpanded] = useState<boolean | null>(null);
   const scroll = useRef<ScrollView>(null);
   const { fontScale } = appearance;
+  const { fontScale: systemScale } = useWindowDimensions();
   const light = appearance.colors === Colors.light;
   const dark = appearance.colors === Colors.dark;
   const contrast = appearance.colors === Colors.highContrast;
@@ -74,9 +76,10 @@ export function DayDetails({ log, isPeriodDay, today, appearance, onEdit, onClos
   const date = parseDate(log.date);
   const answered = [log.mood, log.flow, log.physicalSymptoms, log.emotionalSymptoms, log.reflection]
     .some((value) => value !== null);
+  const expanded = expandedOverride ?? (calendarSheet && (answered || fontScale * systemScale >= 1.75));
   const canEdit = date && parseDate(today) && log.date <= today;
   useEffect(() => {
-    setExpanded(false);
+    setExpanded(null);
     scroll.current?.scrollTo({ y: 0, animated: false });
   }, [log.date]);
   const handle = useMemo(() => PanResponder.create({
@@ -92,6 +95,7 @@ export function DayDetails({ log, isPeriodDay, today, appearance, onEdit, onClos
   return (
     <View style={[styles.card, {
       height: expanded ? '100%' : '50%',
+      width: '100%', maxWidth: calendarSheet ? 700 : undefined,
       backgroundColor: colors.background, borderColor: colors.backgroundSelected,
       boxShadow: light ? '0px -2px 4px rgba(228,215,196,0.5)' : undefined,
     }]}>
@@ -113,10 +117,12 @@ export function DayDetails({ log, isPeriodDay, today, appearance, onEdit, onClos
         {isPeriodDay && <View style={[styles.periodBadge, { backgroundColor: chip.fill, borderColor: chip.border }]}>
           <Text style={[text, bold, { color: chip.ink, fontSize: 12 * fontScale }]}>Period day</Text>
         </View>}
-        <Pressable accessibilityRole="button" aria-expanded={expanded}
-          onPress={() => setExpanded(!expanded)} style={[styles.button, { borderColor: colors.textSecondary }]}>
-          <Text style={[text, bold]}>{expanded ? 'Collapse details' : 'Expand details'}</Text>
-        </Pressable>
+        {(!calendarSheet || answered) && (
+          <Pressable accessibilityRole="button" aria-expanded={expanded}
+            onPress={() => setExpanded(!expanded)} style={[styles.button, { borderColor: colors.textSecondary }]}>
+            <Text style={[text, bold]}>{expanded ? 'Collapse details' : 'Expand details'}</Text>
+          </Pressable>
+        )}
         {!answered ? <Text style={text}>No experiences tracked on this day.</Text> : <>
           {(['mood', 'flow'] as const).map((field) => (
             <View key={field} style={[styles.section, { borderColor: colors.backgroundSelected }]}>
@@ -162,11 +168,11 @@ export function DayDetails({ log, isPeriodDay, today, appearance, onEdit, onClos
             <Text style={text}>{log.reflection ?? 'Not recorded'}</Text>
           </View>
         </>}
-        {canEdit && <Pressable accessibilityRole="button" onPress={() => onEdit(log.date)}
-          style={[styles.button, { marginTop: 'auto', backgroundColor: action.fill, borderColor: contrast ? colors.text : action.fill }]}>
-          <Text style={[text, bold, { color: action.ink }]}>{answered ? 'Edit Log' : 'Track'}</Text>
-        </Pressable>}
       </ScrollView>
+      {canEdit && <Pressable accessibilityRole="button" onPress={() => onEdit(log.date)}
+        style={[styles.button, styles.action, { backgroundColor: action.fill, borderColor: contrast ? colors.text : action.fill }]}>
+        <Text style={[text, bold, { color: action.ink }]}>{answered ? 'Edit Log' : 'Track'}</Text>
+      </Pressable>}
     </View>
   );
 }
@@ -178,14 +184,15 @@ const styles = StyleSheet.create({
   handleArea: { marginHorizontal: 64, minHeight: 52, paddingTop: 16, alignItems: 'center' },
   handle: { width: 134, height: 4, borderRadius: 2 },
   scroll: { flex: 1 },
-  content: { flexGrow: 1, padding: Spacing.four, paddingTop: 0, paddingBottom: 40, gap: Spacing.three },
-  section: { borderTopWidth: 1, paddingTop: Spacing.three, gap: Spacing.two },
+  content: { flexGrow: 1, padding: Spacing.four, paddingTop: 0, gap: Spacing.two },
+  section: { borderTopWidth: 1, paddingTop: Spacing.two, gap: Spacing.two },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   value: { flexGrow: 1, flexShrink: 1 },
   periodBadge: { alignSelf: 'flex-start', borderRadius: 100, borderWidth: 1, paddingVertical: 4, paddingHorizontal: 8 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 100, borderWidth: 1,
     minHeight: 40, paddingVertical: Spacing.two, paddingHorizontal: 12, maxWidth: '100%' },
   button: { minHeight: 48, padding: 12, borderRadius: 100, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  action: { marginHorizontal: Spacing.four, marginBottom: Spacing.three },
   mood: { width: 32, height: 32 },
   flow: { width: 135, height: 32, maxWidth: '100%' },
   symptom: { width: 24, height: 24 },

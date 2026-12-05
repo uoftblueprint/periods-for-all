@@ -1,5 +1,5 @@
 import { expect, jest, test } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { MonthCalendar, type MonthCalendarProps } from '@/features/calendar/month-calendar';
 import { getAppearance } from '@/features/settings/appearance';
 import { defaultSettings } from '@/foundation/contracts';
@@ -24,10 +24,12 @@ function setup(overrides: Partial<MonthCalendarProps> = {}) {
 
 const day = (n: number) => screen.getByLabelText(new RegExp(`October ${n}, 2026`));
 
-test('tapping a date reports its full local date', () => {
+test('tapping a date in either month reports its full local date', () => {
   const { props } = setup();
   fireEvent.press(day(20));
   expect(props.onSelectDate).toHaveBeenCalledWith('2026-10-20');
+  fireEvent.press(screen.getByLabelText(/November 1, 2026/));
+  expect(props.onSelectDate).toHaveBeenLastCalledWith('2026-11-01');
 });
 
 test('period marking stays on Oct 5–9 when the selection changes', () => {
@@ -35,6 +37,8 @@ test('period marking stays on Oct 5–9 when the selection changes', () => {
   view.rerender(<MonthCalendar {...props} selectedDate="2026-10-20" />);
   for (const n of [5, 6, 7, 8, 9]) expect(day(n).props.accessibilityLabel).toContain('period day');
   for (const n of [4, 10, 14, 20]) expect(day(n).props.accessibilityLabel).not.toContain('period day');
+  expect(within(day(5)).getByTestId('period-start-drop')).toBeTruthy();
+  expect(screen.getAllByTestId('period-start-drop')).toHaveLength(1);
   expect(day(20).props.accessibilityLabel).toContain('selected');
   expect(day(14).props.accessibilityLabel).toContain('today');
   expect(day(14).props.accessibilityLabel).not.toContain('selected');

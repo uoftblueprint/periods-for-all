@@ -95,6 +95,16 @@ test('a period-day marker does not turn an unrecorded log into a filled log', ()
   expect(screen.queryByRole('button', { name: 'Edit Log' })).toBeNull();
 });
 
+test('only recorded days show the expansion control in the calendar sheet', () => {
+  const { props, view } = setup(empty, { calendarSheet: true });
+  expect(screen.getByText('No experiences tracked on this day.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Track' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^(Expand|Collapse) details$/ })).toBeNull();
+
+  view.rerender(<DayDetails {...props} log={filled} />);
+  expect(screen.getByRole('button', { name: 'Collapse details' })).toBeTruthy();
+});
+
 test('expansion is accessible, reversible, and resets only for a different date', () => {
   const { props, view } = setup();
   const expand = () => screen.getByRole('button', { name: 'Expand details' });
