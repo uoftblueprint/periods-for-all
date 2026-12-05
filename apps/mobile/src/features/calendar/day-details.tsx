@@ -117,10 +117,12 @@ export function DayDetails({ log, isPeriodDay, today, appearance, calendarSheet 
         {isPeriodDay && <View style={[styles.periodBadge, { backgroundColor: chip.fill, borderColor: chip.border }]}>
           <Text style={[text, bold, { color: chip.ink, fontSize: 12 * fontScale }]}>Period day</Text>
         </View>}
-        <Pressable accessibilityRole="button" aria-expanded={expanded}
-          onPress={() => setExpanded(!expanded)} style={[styles.button, { borderColor: colors.textSecondary }]}>
-          <Text style={[text, bold]}>{expanded ? 'Collapse details' : 'Expand details'}</Text>
-        </Pressable>
+        {(!calendarSheet || answered) && (
+          <Pressable accessibilityRole="button" aria-expanded={expanded}
+            onPress={() => setExpanded(!expanded)} style={[styles.button, { borderColor: colors.textSecondary }]}>
+            <Text style={[text, bold]}>{expanded ? 'Collapse details' : 'Expand details'}</Text>
+          </Pressable>
+        )}
         {!answered ? <Text style={text}>No experiences tracked on this day.</Text> : <>
           {(['mood', 'flow'] as const).map((field) => (
             <View key={field} style={[styles.section, { borderColor: colors.backgroundSelected }]}>
