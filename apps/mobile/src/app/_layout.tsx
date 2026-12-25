@@ -9,6 +9,7 @@ import { OnboardingShell } from '@/features/onboarding/onboarding-shell';
 import { deviceCompletionStore } from '@/features/onboarding/device-completion-store';
 import { getAppearance } from '@/features/settings/appearance';
 import { SettingsProvider, useSettings } from '@/features/settings/settings-provider';
+import { SpoonStoreProvider, loadSpoonStore } from '@/features/spoons/spoon-routes';
 import { createDemoAuth } from '@/foundation/demo-auth';
 
 export const unstable_settings = { anchor: 'login' };
@@ -46,7 +47,7 @@ function AuthRoutes({ session }: { session: ReturnType<typeof createSessionAuth>
   const onHomeReady = useCallback(() => router.replace('/home'), []);
   const matchesUser = auth.user?.id === identity.userId;
   const checking = auth.status === 'signedIn' && (identity.pending || !matchesUser);
-  // S3-08: health records belong to exactly this signed-in user; null when nobody is.
+  // S3-08 / S4-09: health and spoon records belong to exactly this signed-in user; null when nobody is.
   const healthUserId = auth.status === 'signedIn' && matchesUser ? auth.user?.id ?? null : null;
 
   useEffect(() => {
@@ -55,6 +56,7 @@ function AuthRoutes({ session }: { session: ReturnType<typeof createSessionAuth>
   }, [auth.status]);
 
   const navigator = <HealthStoreProvider userId={healthUserId} createStore={loadHealthStore}>
+    <SpoonStoreProvider userId={healthUserId} createStore={loadSpoonStore}>
     <Stack screenOptions={{
       headerTitle: 'Periods for All · Development',
       animation: appearance.reduceMotion ? 'none' : 'default',
@@ -71,8 +73,11 @@ function AuthRoutes({ session }: { session: ReturnType<typeof createSessionAuth>
         <Stack.Screen name="calendar" />
         <Stack.Screen name="period-edit" />
         <Stack.Screen name="daily-log" />
+        {/* S4-09: the real Spoons screen, signed-in users only. */}
+        <Stack.Screen name="spoons" />
       </Stack.Protected>
     </Stack>
+    </SpoonStoreProvider>
   </HealthStoreProvider>;
 
   return <OnboardingGate
