@@ -36,7 +36,7 @@ function SpoonScale({ value, appearance, onChange, disabled, setup }: {
         const filled = n <= (value ?? 0);
         const icon = <Image accessible={false} resizeMode="contain" source={filled ? full : onChange ? choice : empty}
           style={{ width: '100%', height: '100%', position: 'absolute', opacity: filled && onChange ? 0.8 : 1,
-            transform: !filled && onChange ? [{ rotate: '-90deg' }] : undefined }} />;
+            transform: [{ rotate: !filled && onChange ? '-90deg' : '0deg' }] }} />;
         const frame = { width: size, flexShrink: 1, aspectRatio: 1, minHeight: 44, overflow: 'hidden' as const };
         return onChange ? (
           <Pressable key={n} accessibilityRole="button" accessibilityLabel={spoonCount(n)}
