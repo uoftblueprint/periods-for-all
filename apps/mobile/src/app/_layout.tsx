@@ -10,6 +10,7 @@ import { PeriodSetupOffer } from '@/features/onboarding/period-setup-offer';
 import { deviceCompletionStore } from '@/features/onboarding/device-completion-store';
 import { getAppearance } from '@/features/settings/appearance';
 import { SettingsProvider, useSettings } from '@/features/settings/settings-provider';
+import { SpoonStoreProvider, loadSpoonStore } from '@/features/spoons/spoon-routes';
 import { createDemoAuth } from '@/foundation/demo-auth';
 
 export const unstable_settings = { anchor: 'login' };
@@ -47,7 +48,7 @@ function AuthRoutes({ session }: { session: ReturnType<typeof createSessionAuth>
   const onHomeReady = useCallback(() => router.replace('/home'), []);
   const matchesUser = auth.user?.id === identity.userId;
   const checking = auth.status === 'signedIn' && (identity.pending || !matchesUser);
-  // S3-08: health records belong to exactly this signed-in user; null when nobody is.
+  // S3-08 / S4-09: health and spoon records belong to exactly this signed-in user; null when nobody is.
   const healthUserId = auth.status === 'signedIn' && matchesUser ? auth.user?.id ?? null : null;
 
   useEffect(() => {
@@ -58,26 +59,29 @@ function AuthRoutes({ session }: { session: ReturnType<typeof createSessionAuth>
   // S3-10: `offerPeriodSetup` is true once display setup is done and home is showing.
   const navigator = (offerPeriodSetup: boolean) => <HealthStoreProvider userId={healthUserId} createStore={loadHealthStore}>
     <PeriodSetupOffer active={offerPeriodSetup} />
-    <Stack screenOptions={{
-      headerTitle: 'Periods for All · Development',
-      animation: appearance.reduceMotion ? 'none' : 'default',
-      headerStyle: { backgroundColor: appearance.colors.background },
-      headerTintColor: appearance.colors.text,
-      headerTitleStyle: { fontSize: 18 * appearance.fontScale },
-      contentStyle: { backgroundColor: appearance.colors.background },
-    }}>
-      <Stack.Screen name="login" />
-      <Stack.Screen name="display-setup-preview" options={{ headerShown: false }} />
-      <Stack.Protected guard={auth.status === 'signedIn' && matchesUser}>
-        <Stack.Screen name="home" />
-        {/* S3-08: real health routes, signed-in users only. */}
-        <Stack.Screen name="calendar" />
-        <Stack.Screen name="period-edit" />
-        <Stack.Screen name="daily-log" />
-        {/* S3-10: optional period setup, opened after display setup or from home. */}
-        <Stack.Screen name="period-setup" />
-      </Stack.Protected>
-    </Stack>
+    <SpoonStoreProvider userId={healthUserId} createStore={loadSpoonStore}>
+      <Stack screenOptions={{
+        headerTitle: 'Periods for All · Development',
+        animation: appearance.reduceMotion ? 'none' : 'default',
+        headerStyle: { backgroundColor: appearance.colors.background },
+        headerTintColor: appearance.colors.text,
+        headerTitleStyle: { fontSize: 18 * appearance.fontScale },
+        contentStyle: { backgroundColor: appearance.colors.background },
+      }}>
+        <Stack.Screen name="login" />
+        <Stack.Screen name="display-setup-preview" options={{ headerShown: false }} />
+        <Stack.Protected guard={auth.status === 'signedIn' && matchesUser}>
+          <Stack.Screen name="home" />
+          {/* S3-08: real health routes, signed-in users only. */}
+          <Stack.Screen name="calendar" />
+          <Stack.Screen name="period-edit" />
+          <Stack.Screen name="daily-log" />
+          <Stack.Screen name="spoons" options={{ headerShown: false }} />
+          {/* S3-10: optional period setup, opened after display setup or from home. */}
+          <Stack.Screen name="period-setup" />
+        </Stack.Protected>
+      </Stack>
+    </SpoonStoreProvider>
   </HealthStoreProvider>;
 
   return <OnboardingGate
