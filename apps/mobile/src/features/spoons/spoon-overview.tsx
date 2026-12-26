@@ -20,7 +20,7 @@ type SpoonOverviewProps = {
 
 const full = require('@/assets/images/spoons/spoon-full.png');
 const empty = require('@/assets/images/spoons/spoon-empty.png');
-const choice = require('@/assets/images/spoons/empty.png');
+const choice = require('@/assets/images/spoons/empty-shape.png');
 const positions = Array.from({ length: MAX_SPOONS }, (_, index) => index + 1);
 const count = (n: number) => `${n} ${n === 1 ? 'Spoon' : 'Spoons'}`;
 
@@ -35,8 +35,9 @@ function SpoonScale({ value, appearance, onChange, disabled, setup }: {
       {positions.map(n => {
         const filled = n <= (value ?? 0);
         const icon = <Image accessible={false} resizeMode="contain" source={filled ? full : onChange ? choice : empty}
-          style={{ width: '100%', aspectRatio: 1, opacity: filled && onChange ? 0.8 : 1 }} />;
-        const frame = { width: size, flexShrink: 1, minHeight: 44, justifyContent: 'center' as const };
+          style={{ width: '100%', height: '100%', position: 'absolute', opacity: filled && onChange ? 0.8 : 1,
+            transform: !filled && onChange ? [{ rotate: '-90deg' }] : undefined }} />;
+        const frame = { width: size, flexShrink: 1, aspectRatio: 1, minHeight: 44, overflow: 'hidden' as const };
         return onChange ? (
           <Pressable key={n} accessibilityRole="button" accessibilityLabel={spoonCount(n)}
             accessibilityState={{ selected: value === n, disabled }} disabled={disabled}
@@ -55,6 +56,7 @@ function EnergyPicker({ appearance, day, onSaveStartingEnergy, onClose, hasPrevi
   const [failed, setFailed] = useState(false);
   const colors = getTaskUIColors(appearance);
   const editing = day.startingEnergy !== null;
+  const action = { flexGrow: 1, flexBasis: 132 * appearance.fontScale };
 
   async function save() {
     if (saving || draft === null) return;
@@ -86,8 +88,8 @@ function EnergyPicker({ appearance, day, onSaveStartingEnergy, onClose, hasPrevi
       {failed && <Text accessibilityRole="alert" style={{ color: colors.error, fontSize: 16 * appearance.fontScale }}>Couldn’t save your spoons. Try again.</Text>}
       {!editing && hasPrevious && <SetupProgress step={1} appearance={appearance} />}
       <View style={styles.options}>
-        {editing && <View style={styles.action}><SpoonButton appearance={appearance} label="Cancel" disabled={saving} onPress={onClose} /></View>}
-        <View style={styles.action}><SpoonButton appearance={appearance} primary disabled={draft === null || saving}
+        {editing && <View style={action}><SpoonButton appearance={appearance} label="Cancel" disabled={saving} onPress={onClose} /></View>}
+        <View style={action}><SpoonButton appearance={appearance} primary disabled={draft === null || saving}
           label={saving ? 'Saving…' : failed ? 'Retry' : editing ? 'Save Changes' : 'Continue'} onPress={save} /></View>
       </View>
     </SpoonDialog>
@@ -134,5 +136,4 @@ export function SpoonOverview(props: SpoonOverviewProps) {
 const styles = StyleSheet.create({
   scale: { flexDirection: 'row', width: '100%', justifyContent: 'space-between', gap: 2 },
   options: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
-  action: { flexGrow: 1, flexBasis: 132 },
 });

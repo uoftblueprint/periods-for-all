@@ -8,6 +8,8 @@ import {
 } from '@/features/spoons/contracts';
 import { useToday } from '@/features/spoons/use-today';
 
+type Request = { key: string; operationId: string; sourceRevision?: number };
+
 let idCount = 0;
 /** A new unique ID (for operations and subtasks). */
 export function newId(): string {
@@ -19,10 +21,11 @@ export function useSpoonDay(store: SpoonStore) {
   const [today, refreshToday] = useToday();
   const [day, setDay] = useState<SpoonDay | null>(null); // null while loading
   const [previousTasks, setPreviousTasks] = useState<readonly SpoonTask[]>([]); // unfinished, earlier days
+  const [previousStatus, setPreviousStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // The change being sent. Retrying the same change reuses its operation ID, so it never applies twice.
-  const pending = useRef<{ key: string; operationId: string } | null>(null);
+  const pending = useRef<Request | null>(null);
 
   // Load today's day. A result for an older day or attempt is ignored.
   useEffect(() => {
@@ -35,9 +38,10 @@ export function useSpoonDay(store: SpoonStore) {
     );
     // Earlier unfinished tasks are optional: if they can't load, today still works.
     setPreviousTasks([]);
+    setPreviousStatus('loading');
     store.listUnfinishedPreviousTasks(today).then(
-      (tasks) => { if (active) setPreviousTasks(tasks); },
-      () => {},
+      (tasks) => { if (active) { setPreviousTasks(tasks); setPreviousStatus('ready'); } },
+      () => { if (active) setPreviousStatus('error'); },
     );
     return () => { active = false; };
   }, [store, today, attempt]);
@@ -46,18 +50,19 @@ export function useSpoonDay(store: SpoonStore) {
 
   /** Sends one change for the shown day, shows the saved result and returns the saved days. Throws if it didn't save. */
   async function change(
-    name: string, details: unknown, send: (current: SpoonDay, operationId: string) => Promise<SpoonDay[]>,
+    name: string, details: unknown, send: (current: SpoonDay, operationId: string, request: Request) => Promise<SpoonDay[]>,
+    target = day,
   ): Promise<SpoonDay[]> {
-    if (!day) throw new SpoonStoreError('unavailable', 'Today’s spoons are still loading.');
+    if (!target) throw new SpoonStoreError('unavailable', 'Today’s spoons are still loading.');
     // Re-read today before saving: if a new day started, show it instead of changing yesterday.
-    if (localToday() !== day.date) {
+    if (localToday() !== target.date) {
       refreshToday();
       throw new SpoonStoreError('conflict', 'A new day has started.');
     }
-    const key = JSON.stringify([name, day.date, day.revision, details]);
+    const key = JSON.stringify([name, target.date, target.revision, details]);
     if (pending.current?.key !== key) pending.current = { key, operationId: newId() };
     try {
-      const saved = await send(day, pending.current.operationId);
+      const saved = await send(target, pending.current.operationId, pending.current);
       pending.current = null;
       // Show the new copy of the day on screen; ignore it if the screen already moved to another day.
       setDay((current) => (current && saved.find((d) => d.date === current.date)) || current);
@@ -79,6 +84,7 @@ export function useSpoonDay(store: SpoonStore) {
     today,
     day,
     previousTasks,
+    previousStatus,
     loadError,
     reload,
 
@@ -105,13 +111,21 @@ export function useSpoonDay(store: SpoonStore) {
     deleteTask: (task: SpoonTask) => change('delete', task.id, (current, operationId) =>
       store.deleteTask({ date: task.date, expectedRevision: current.revision, taskId: task.id, operationId })),
 
-    /** Moves an unfinished task from an earlier day to today (same task ID, energy unchanged). */
-    moveToToday: async (task: SpoonTask) => {
-      await change('move', task.id, async (current, operationId) => store.moveTaskToToday({
-        date: task.date, expectedRevision: await revisionOf(task.date), taskId: task.id, operationId,
-        destinationDate: current.date, expectedDestinationRevision: current.revision,
-      }));
-      setPreviousTasks((tasks) => tasks.filter((item) => item.id !== task.id));
+    // Each move advances today's revision. Use the returned destination for the next selection.
+    moveToToday: async (tasks: readonly SpoonTask[]) => {
+      let destination = day;
+      for (const task of tasks) {
+        const saved = await change('move', task.id, async (current, operationId, request) => {
+          // Preserve the exact request if a response was lost after the server moved the task.
+          request.sourceRevision ??= await revisionOf(task.date);
+          return store.moveTaskToToday({
+            date: task.date, expectedRevision: request.sourceRevision, taskId: task.id, operationId,
+            destinationDate: current.date, expectedDestinationRevision: current.revision,
+          });
+        }, destination);
+        destination = saved.find(item => item.date === today) ?? null;
+        setPreviousTasks(items => items.filter(item => item.id !== task.id));
+      }
     },
 
     /** Completes an unfinished task, or undoes a completed one. */

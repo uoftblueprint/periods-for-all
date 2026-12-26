@@ -10,7 +10,7 @@ import { createSampleSpoonStore } from './sample-spoon-store';
 export async function loadSpoonStore(userId: string): Promise<SpoonStore> {
   const mode = process.env.EXPO_PUBLIC_AUTH_MODE ?? 'demo';
   // Demo accounts get a fresh in-memory store with fabricated data only.
-  if (mode !== 'supabase') return createSampleSpoonStore().store;
+  if (mode !== 'supabase') return createSampleSpoonStore({ fixture: 'previous' }).store;
   // Real accounts: this user's Supabase records only (S4-02). Loaded only here,
   // like the health store, so demo mode never loads Supabase.
   const [{ supabase }, { createSupabaseSpoonStore }] = await Promise.all([

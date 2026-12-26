@@ -1,103 +1,55 @@
 import { expect, jest, test } from '@jest/globals';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { PreviousTasks, type PreviousTasksProps } from '@/features/spoons/previous-tasks';
 import { getAppearance } from '@/features/settings/appearance';
 import { defaultSettings } from '@/foundation/contracts';
-import type { SpoonTask, SpoonMove } from '@/features/spoons/contracts';
+import type { SpoonTask } from '@/features/spoons/contracts';
 
 const appearance = getAppearance(defaultSettings);
-const TODAY = '2026-11-25';
-
-const sampleTasks: SpoonTask[] = [
+const tasks: SpoonTask[] = [
   { id: 't1', date: '2026-11-24', name: 'Change bedsheets', kind: 'spend', amount: 3, completion: null },
-  { id: 't2', date: '2026-11-24', name: 'Shower', kind: 'spend', amount: 2, completion: null },
+  { id: 't2', date: '2026-11-24', name: 'Rest', kind: 'recharge', amount: 1, completion: null },
 ];
-
-/** Renders PreviousTasks with defaults and returns the onMove mock. */
-function setup(overrides: Partial<PreviousTasksProps> = {}) {
-  const onMove = jest.fn<(input: SpoonMove) => Promise<void>>().mockResolvedValue(undefined);
-  const props: PreviousTasksProps = {
-    tasks: sampleTasks,
-    todayDate: TODAY,
-    todayRevision: 0,
-    appearance,
-    onMove,
-    ...overrides,
-  };
-  render(<PreviousTasks {...props} />);
-  return onMove;
+function setup() {
+  const onMove = jest.fn<PreviousTasksProps['onMove']>().mockResolvedValue(undefined);
+  const onClose = jest.fn();
+  const view = (items: SpoonTask[]) => <PreviousTasks tasks={items} appearance={appearance} onMove={onMove} onClose={onClose} setup />;
+  const { rerender } = render(view(tasks));
+  return { onMove, onClose, update: (items: SpoonTask[]) => rerender(view(items)) };
 }
+const press = (name: string) => fireEvent.press(screen.getByLabelText(name));
 
-// -- Rendering --
-
-test('shows header with task count', () => {
-  setup();
-  expect(screen.getByText(/Previous Tasks/)).toBeTruthy();
-  expect(screen.getByText('2')).toBeTruthy();
+test('the second step shows both kinds and only moves checked tasks on Finish', async () => {
+  const { onMove, onClose } = setup();
+  expect(screen.getByLabelText('Step 2 of 2')).toBeTruthy();
+  expect(screen.getByText('-3 spoons')).toBeTruthy();
+  expect(screen.getByText('+1 spoon')).toBeTruthy();
+  press('Move Rest to today');
+  press('Move Change bedsheets to today');
+  press('Move Rest to today');
+  expect(onMove).not.toHaveBeenCalled();
+  press('Finish');
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  expect(onMove).toHaveBeenCalledWith([tasks[0]]);
 });
 
-test('shows task names', () => {
-  setup();
-  expect(screen.getByText('Change bedsheets')).toBeTruthy();
-  expect(screen.getByText('Shower')).toBeTruthy();
+test('skipping previous tasks makes no writes', () => {
+  const { onMove, onClose } = setup();
+  press('Finish');
+  expect(onMove).not.toHaveBeenCalled();
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-test('shows spoon count per task', () => {
-  setup();
-  expect(screen.getByText('3 spoons')).toBeTruthy();
-  expect(screen.getByText('2 spoons')).toBeTruthy();
-});
-
-test('renders nothing when task list is empty', () => {
-  setup({ tasks: [] });
-  expect(screen.queryByText(/Previous Tasks/)).toBeNull();
-});
-
-// -- Collapse/expand --
-
-test('collapse hides tasks, expand shows them again', () => {
-  setup();
-  expect(screen.getByText('Change bedsheets')).toBeTruthy();
-  // Collapse
-  fireEvent.press(screen.getByLabelText(/Previous Tasks.*collapse/));
-  expect(screen.queryByText('Change bedsheets')).toBeNull();
-  // Expand
-  fireEvent.press(screen.getByLabelText(/Previous Tasks.*expand/));
-  expect(screen.getByText('Change bedsheets')).toBeTruthy();
-});
-
-// -- Move to today --
-
-test('tapping move calls onMove with correct task', async () => {
-  const onMove = setup();
-  await act(async () => {
-    fireEvent.press(screen.getByLabelText('Move Change bedsheets to today'));
-  });
-  expect(onMove).toHaveBeenCalledTimes(1);
-  expect(onMove).toHaveBeenCalledWith(
-    expect.objectContaining({
-      taskId: 't1',
-      destinationDate: TODAY,
-    }),
-  );
-});
-
-test('shows error on failed move', async () => {
-  const onMove = jest.fn<(input: SpoonMove) => Promise<void>>()
-    .mockRejectedValue(new Error('network'));
-  setup({ onMove });
-  await act(async () => {
-    fireEvent.press(screen.getByLabelText('Move Change bedsheets to today'));
-  });
-  expect(screen.getByText('Could not move task. Try again.')).toBeTruthy();
-});
-
-// -- Singular spoon label --
-
-test('shows singular "spoon" for amount 1', () => {
-  const tasks: SpoonTask[] = [
-    { id: 't1', date: '2026-11-24', name: 'Rest', kind: 'recharge', amount: 1, completion: null },
-  ];
-  setup({ tasks });
-  expect(screen.getByText('1 spoon')).toBeTruthy();
+test('retry keeps the selection and skips rows already moved', async () => {
+  const { onMove, onClose, update } = setup();
+  onMove.mockRejectedValueOnce(new Error('offline'));
+  press('Move Change bedsheets to today');
+  press('Move Rest to today');
+  press('Finish');
+  await screen.findByRole('alert');
+  expect(onClose).not.toHaveBeenCalled();
+  update([tasks[1]]);
+  press('Retry');
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(onMove.mock.calls).toEqual([[tasks], [[tasks[1]]]]);
 });

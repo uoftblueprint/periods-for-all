@@ -16,6 +16,7 @@ const mockPrevious = jest.fn((_p: any) => null);
 const mockNavigation = { dispatch: jest.fn() };
 const mockBlocker: { enabled: boolean; onBlocked: ((e: any) => void) | null } = { enabled: false, onBlocked: null };
 
+jest.mock('@expo-google-fonts/atkinson-hyperlegible', () => ({ useFonts: () => [true, null] }));
 jest.mock('expo-router', () => ({ useNavigation: () => mockNavigation }));
 jest.mock('expo-router/react-navigation', () => ({
   usePreventRemove: (enabled: boolean, onBlocked: (e: any) => void) => { mockBlocker.enabled = enabled; mockBlocker.onBlocked = onBlocked; },
@@ -320,7 +321,6 @@ test('leaving with an editor open asks first: Keep editing stays, Discard leaves
 
 // ---- Over budget (S4-05) ----
 test('completing a spend that costs more than what is left asks first: Cancel changes nothing, Continue completes', async () => {
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const laundry = task({ id: 'laundry', name: 'Laundry', amount: 3 });
   const store = fakeStore({
     getDay: jest.fn(async (date: string) => day(date, { startingEnergy: 1, balance: 1, revision: 1, tasks: [laundry] })),
@@ -329,13 +329,13 @@ test('completing a spend that costs more than what is left asks first: Cancel ch
   await open(store);
 
   act(() => { last(mockList).onToggleCompletion(laundry); });
-  const [title, message, buttons] = alert.mock.calls[0] as any;
-  expect(title).toBe('Not enough spoons');
-  expect(message).toBe('Laundry costs 3 spoons. You have 1 spoon left. If you continue, you’ll have 0 spoons left.');
-  act(() => { buttons.find((b: any) => b.text === 'Cancel').onPress?.(); });
+  expect(screen.getByText('Not enough spoons')).toBeTruthy();
+  expect(screen.getByText('Laundry costs 3 spoons. You have 1 spoon left. If you continue, you’ll have 0 spoons left.')).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Cancel'));
   expect(store.completeTask).not.toHaveBeenCalled();
 
-  await act(async () => { buttons.find((b: any) => b.text === 'Continue').onPress(); });
+  act(() => { last(mockList).onToggleCompletion(laundry); });
+  fireEvent.press(screen.getByLabelText('Continue'));
   await waitFor(() => expect(store.completeTask).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(last(mockOverview).day.balance).toBe(0));
 });
@@ -362,14 +362,11 @@ test("earlier unfinished tasks are shown and moving one uses both days' current 
     moveTaskToToday: jest.fn(async () => [day('2026-12-01', { revision: 6 }), day(TODAY, { revision: 3, tasks: [{ ...old, date: TODAY }] })]),
   });
   await open(store);
+  act(() => { last(mockList).onShowPrevious(); });
   await waitFor(() => expect(last(mockPrevious).tasks).toEqual([old]));
   expect(store.listUnfinishedPreviousTasks).toHaveBeenCalledWith(TODAY);
 
-  // S4-07 sends its own request (with revision 0 for the old day); the route uses the real revisions.
-  await act(async () => {
-    await last(mockPrevious).onMove({ date: old.date, operationId: 'x', expectedRevision: 0, taskId: 'plants',
-      destinationDate: TODAY, expectedDestinationRevision: 2 });
-  });
+  await act(async () => { await last(mockPrevious).onMove([old]); });
   expect(store.moveTaskToToday).toHaveBeenCalledWith({
     date: '2026-12-01', expectedRevision: 5, taskId: 'plants', operationId: expect.any(String),
     destinationDate: TODAY, expectedDestinationRevision: 2,
@@ -381,7 +378,7 @@ test("earlier unfinished tasks are shown and moving one uses both days' current 
 test('if earlier tasks fail to load, today still works', async () => {
   const store = fakeStore({ listUnfinishedPreviousTasks: jest.fn(async () => { throw new Error('offline'); }) });
   await open(store);
-  expect(last(mockPrevious).tasks).toEqual([]);
+  expect(screen.getByText('Couldn’t load previous tasks.')).toBeTruthy();
   expect(last(mockOverview).day).toEqual(day(TODAY));
 });
 

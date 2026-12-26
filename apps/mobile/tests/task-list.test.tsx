@@ -26,7 +26,7 @@ const tasks = [
 test('empty list explains the state and delegates add', () => {
   const onAddTask = jest.fn();
   render(<TaskList tasks={[]} appearance={appearance} onAddTask={onAddTask} onEditTask={jest.fn()} onToggleCompletion={jest.fn()} />);
-  expect(screen.getByText('No tasks yet')).toBeTruthy();
+  expect(screen.getByText('No tasks recorded.')).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Add a task' }));
   expect(onAddTask).toHaveBeenCalledTimes(1);
 });
@@ -34,11 +34,11 @@ test('empty list explains the state and delegates add', () => {
 test('filled rows expose all meaning in text and delegate unfinished editing', () => {
   const onEditTask = jest.fn();
   render(<TaskList tasks={tasks} appearance={appearance} onAddTask={jest.fn()} onEditTask={onEditTask} onToggleCompletion={jest.fn()} />);
-  expect(screen.getByRole('header', { name: '2 tasks' })).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Today’s Tasks, 2' })).toBeTruthy();
   expect(screen.getByText('Today’s Tasks')).toBeTruthy();
   expect(screen.getByText('-3 spoons')).toBeTruthy();
-  expect(screen.getByText('High priority')).toBeTruthy();
-  expect(screen.getByText('09:30')).toBeTruthy();
+  expect(screen.getByLabelText(/Edit A very/).props.accessibilityHint).toContain('High priority');
+  expect(screen.getByText('9:30 AM')).toBeTruthy();
   expect(screen.getByText('1 of 2 subtasks complete')).toBeTruthy();
   expect(screen.getByText('+2 spoons')).toBeTruthy();
   expect(screen.getByText('Completed')).toBeTruthy();

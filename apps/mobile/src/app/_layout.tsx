@@ -76,7 +76,7 @@ function AuthRoutes({ session }: { session: ReturnType<typeof createSessionAuth>
           <Stack.Screen name="calendar" />
           <Stack.Screen name="period-edit" />
           <Stack.Screen name="daily-log" />
-          <Stack.Screen name="spoons" />
+          <Stack.Screen name="spoons" options={{ headerShown: false }} />
           {/* S3-10: optional period setup, opened after display setup or from home. */}
           <Stack.Screen name="period-setup" />
         </Stack.Protected>
