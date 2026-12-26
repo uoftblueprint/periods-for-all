@@ -15,43 +15,52 @@ export function MotionStep({ value, onChange, appearance, disabled = false }: Mo
 
   return (
     <View style={[styles.content, { backgroundColor: colors.background }]}>
-      <View style={[styles.row, { backgroundColor: colors.backgroundElement }]}>
-        <View style={styles.copy}>
-          <Text style={[styles.label, { color: colors.text, fontSize: 18 * fontScale }]}>
-            Reduce Motion
-          </Text>
-          <Text
-            nativeID="reduce-motion-description"
-            style={{
-              color: colors.textSecondary,
-              fontSize: 15 * fontScale,
-              lineHeight: 22 * fontScale,
-            }}
-          >
-            Limits movement and animated effects throughout the app.
-          </Text>
-        </View>
+      <Text style={{ color: colors.text, fontSize: 14 * fontScale, lineHeight: 20 * fontScale }}>
+        This will change how much motion there is throughout the app.
+      </Text>
+      {/* Card: label + toggle only (Figma, Motion frame) */}
+      <View
+        style={[
+          styles.row,
+          { backgroundColor: colors.backgroundElement, borderColor: colors.backgroundSelected },
+        ]}
+      >
+        <Text style={[styles.label, { color: colors.text, fontSize: 14 * fontScale }]}>
+          Reduce Motion
+        </Text>
         <Switch
           disabled={disabled}
           value={value}
           onValueChange={onChange}
           accessibilityLabel="Reduce Motion"
-          accessibilityHint="Limits movement and animated effects throughout the app"
+          accessibilityHint="Less animation throughout the app"
         />
       </View>
+      <Text
+        nativeID="reduce-motion-description"
+        style={[
+          styles.description,
+          { color: colors.text, fontSize: 14 * fontScale, lineHeight: 20 * fontScale },
+        ]}
+      >
+        Less animation throughout the app.
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: Spacing.four },
+  content: { gap: Spacing.three },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: Spacing.three,
-    padding: Spacing.four,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
     borderRadius: 12,
+    borderWidth: 1,
   },
-  copy: { flex: 1, gap: Spacing.two },
-  label: { fontWeight: '700' },
+  label: { flex: 1, fontWeight: '700' },
+  description: { paddingHorizontal: Spacing.three, marginTop: -Spacing.two },
 });

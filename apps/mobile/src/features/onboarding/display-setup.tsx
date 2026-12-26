@@ -145,7 +145,7 @@ export function DisplaySetup({ settings, onChange, onFinish, onExit }: DisplaySe
                     focusedHeading.current = heading.current;
                     focusHeading(heading.current);
                   }
-                }} style={{ color: colors.text, fontSize: 16 * fontScale }}>Display setup</Text>
+                }} style={styles.screenReaderOnly}>Display setup</Text>
               {position === 'introduction' && <DisplayIntro appearance={appearance} />}
               {position === 'font' && (
                 <FontSizeStep
@@ -398,6 +398,15 @@ const styles = StyleSheet.create({
   fontSpacing: { gap: 74 },
   stepSpacing: { gap: 80 },
   stepContent: { width: '100%' },
+  // "Display setup" isn't in the design, but the screen reader still focuses it on each
+  // step. Kept in the page for screen readers, shrunk to 1px and transparent so it isn't seen.
+  screenReaderOnly: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    overflow: 'hidden',
+    color: 'transparent',
+  },
   disabledContent: { pointerEvents: 'none' },
   actions: { width: '100%', alignItems: 'center', gap: Spacing.three },
   error: { width: '100%', fontFamily: OnboardingFonts.regular, textAlign: 'center' },

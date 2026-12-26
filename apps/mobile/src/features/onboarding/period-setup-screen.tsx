@@ -1,6 +1,13 @@
+import {
+  AtkinsonHyperlegible_400Regular,
+  AtkinsonHyperlegible_700Bold,
+  useFonts,
+} from '@expo-google-fonts/atkinson-hyperlegible';
+import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Spacing } from '@/constants/theme';
+import { Image } from 'expo-image';
+import { OnboardingColors, OnboardingFonts, Spacing } from '@/constants/theme';
 import type { Appearance } from '@/features/settings/appearance';
 import {
   addMonths, buildMonthGrid, monthTitle, parseDate, parseMonth, type YearMonth,
@@ -8,6 +15,8 @@ import {
 
 import type { PeriodSetup } from '@/features/health/contracts';
 export type { PeriodSetup };
+
+const periodDrop = require('../../../assets/onboarding/period-drop.png');
 
 export const defaultPeriodSetup: PeriodSetup = {
   lastPeriodStart: null, cycleLength: null, periodLength: null, step: 'intro',
@@ -49,9 +58,11 @@ function prevStep(s: Step): Step | null {
 const CYCLE_RANGE = Array.from({ length: 25 }, (_, i) => i + 21); // 21–45 days
 const PERIOD_RANGE = Array.from({ length: 12 }, (_, i) => i + 1); // 1–12 days
 const WEEKDAY_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+// Light pink behind the chosen date (Figma, Last Period frame).
+const CHOSEN_DATE_PINK = '#F9E1DF';
 
 // Wheel picker sizing constants.
-const ITEM_HEIGHT = 48;
+const ITEM_HEIGHT = 44; // keeps each row a full-size tap target
 const VISIBLE_COUNT = 7;
 const PICKER_HEIGHT = ITEM_HEIGHT * VISIBLE_COUNT;
 // Padding so the first/last item can be scrolled to the center.
@@ -70,6 +81,10 @@ export function PeriodSetupScreen({
   const [error, setError] = useState<string | null>(null);
   // Ref prevents double-submit while an async save is in flight.
   const saveInFlight = useRef(false);
+  // Same font as display setup. Until it loads, use the system font (never Times).
+  const [fontsLoaded] = useFonts({ AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold });
+  const regular = fontsLoaded ? OnboardingFonts.regular : undefined;
+  const bold = fontsLoaded ? OnboardingFonts.bold : undefined;
 
   // If resumed at 'complete', the user already finished — redirect out.
   const isComplete = draft.step === 'complete';
@@ -133,38 +148,70 @@ export function PeriodSetupScreen({
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
+      {/* Same 402-wide column as display setup */}
+      <View style={styles.frame}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        {/* Top bar: back arrow + step label/title (question screens only) */}
-        <View style={styles.headerRow}>
-          <Pressable
-            onPress={handleBack}
-            disabled={saving}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            style={styles.backArrow}
-          >
-            <Text style={{ color: colors.text, fontSize: 22 * fontScale }}>{'<'}</Text>
-          </Pressable>
-          {info && (
-            <View style={styles.stepLabel}>
-              <Text style={{ color: colors.textSecondary, fontSize: 12 * fontScale }}>
-                Step {info.number}
-              </Text>
-              <Text style={{ color: colors.text, fontSize: 16 * fontScale, fontWeight: '700' }}>
-                {info.title}
-              </Text>
-            </View>
-          )}
+        {/* Top bar: round back button + step label/title (question screens only), as in display setup */}
+        <View style={styles.header}>
+          <View style={styles.headerRow}>
+            <Pressable
+              onPress={handleBack}
+              disabled={saving}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              accessibilityState={{ disabled: saving }}
+              style={({ pressed }) => [
+                styles.backButton,
+                { backgroundColor: colors.backgroundElement, borderColor: colors.backgroundSelected },
+                { opacity: saving ? 0.45 : pressed ? 0.7 : 1 },
+              ]}
+            >
+              <SymbolView
+                name={{ ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' }}
+                size={24}
+                weight="semibold"
+                tintColor={colors.text}
+              />
+            </Pressable>
+            {info && (
+              <View style={styles.stepLabel}>
+                <Text style={{ color: colors.text, fontFamily: regular, fontSize: 16 * fontScale, lineHeight: 20 * fontScale, textAlign: 'center' }}>
+                  Step {info.number}
+                </Text>
+                <Text
+                  accessibilityRole="header"
+                  style={{ color: colors.text, fontFamily: bold, fontWeight: '700', fontSize: 23 * fontScale, lineHeight: 27 * fontScale, textAlign: 'center' }}
+                >
+                  {info.title}
+                </Text>
+              </View>
+            )}
+          </View>
         </View>
 
-        {/* Step content */}
-        <View style={[styles.content, saving && styles.disabled]}>
+        {/* Step content (intro is centred vertically, like the display intro) */}
+        <View style={[styles.content, step === 'intro' && styles.introCenter, saving && styles.disabled]}>
           {/* Intro */}
           {step === 'intro' && (
             <View style={styles.introContent}>
-              {/* Mascot illustration placeholder — asset provided by design */}
-              <Text style={[styles.introTitle, { color: colors.text, fontSize: 24 * fontScale }]}>
-                Let's start tracking your period!
+              <Image
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                source={periodDrop}
+                contentFit="contain"
+                style={styles.introIllustration}
+              />
+              <Text
+                accessibilityRole="header"
+                style={[styles.introTitle, { color: colors.text, fontFamily: bold, fontSize: 33 * fontScale, lineHeight: 38 * fontScale }]}
+              >
+                Let’s start tracking your period!
+              </Text>
+              <Text
+                style={[styles.introText, { color: colors.text, fontFamily: regular, fontSize: 16 * fontScale, lineHeight: 20 * fontScale }]}
+              >
+                This records your last period to improve cycle predictions.
               </Text>
             </View>
           )}
@@ -177,6 +224,7 @@ export function PeriodSetupScreen({
               onChange={(d) => setDraft({ ...draft, lastPeriodStart: d })}
               colors={colors}
               fontScale={fontScale}
+              titleFont={bold}
             />
           )}
 
@@ -187,10 +235,12 @@ export function PeriodSetupScreen({
               subtitle={'This is the number of days from the first day of full-flow menstrual bleeding to the day before the next period.'}
               range={CYCLE_RANGE}
               unit="Days"
+              defaultValue={28}
               value={draft.cycleLength}
               onChange={(n) => setDraft({ ...draft, cycleLength: n })}
               colors={colors}
               fontScale={fontScale}
+              titleFont={bold}
             />
           )}
 
@@ -201,23 +251,33 @@ export function PeriodSetupScreen({
               subtitle="This is the period of menstrual bleeding."
               range={PERIOD_RANGE}
               unit="Days"
+              defaultValue={5}
               value={draft.periodLength}
               onChange={(n) => setDraft({ ...draft, periodLength: n })}
               colors={colors}
               fontScale={fontScale}
+              titleFont={bold}
             />
           )}
         </View>
 
         {/* Progress dots for question screens (3 steps) */}
         {questionIndex >= 0 && (
-          <View style={styles.dots}>
+          <View
+            accessibilityRole="progressbar"
+            accessibilityValue={{ min: 1, max: 3, now: questionIndex + 1 }}
+            accessibilityLabel={`Step ${questionIndex + 1} of 3`}
+            style={styles.dots}
+          >
             {[0, 1, 2].map((i) => (
               <View
                 key={i}
                 style={[
                   styles.dot,
-                  { backgroundColor: i === questionIndex ? '#A3151C' : colors.backgroundElement },
+                  {
+                    width: i === questionIndex ? 16 : 8,
+                    backgroundColor: i === questionIndex ? OnboardingColors.brand : OnboardingColors.progressInactive,
+                  },
                 ]}
               />
             ))}
@@ -236,9 +296,12 @@ export function PeriodSetupScreen({
             disabled={saving || continueDisabled}
             accessibilityRole="button"
             accessibilityLabel={saving ? 'Saving' : isLast ? 'Finish' : 'Continue'}
-            style={[styles.primaryButton, { opacity: (saving || continueDisabled) ? 0.5 : 1 }]}
+            style={({ pressed }) => [
+              styles.primaryButton,
+              { opacity: (saving || continueDisabled) ? 0.45 : pressed ? 0.82 : 1 },
+            ]}
           >
-            <Text style={[styles.primaryButtonText, { fontSize: 16 * fontScale }]}>
+            <Text style={[styles.primaryButtonText, { fontFamily: bold, fontSize: 16 * fontScale, lineHeight: 24 * fontScale }]}>
               {saving ? 'Saving...' : isLast ? 'Finish' : 'Continue'}
             </Text>
           </Pressable>
@@ -248,14 +311,15 @@ export function PeriodSetupScreen({
             disabled={saving}
             accessibilityRole="button"
             accessibilityLabel={step === 'intro' ? 'Skip for now' : "I'm not sure"}
-            style={styles.textButton}
+            style={({ pressed }) => [styles.textButton, { opacity: saving ? 0.45 : pressed ? 0.65 : 1 }]}
           >
-            <Text style={[styles.textButtonLabel, { color: colors.textSecondary, fontSize: 14 * fontScale }]}>
+            <Text style={[styles.textButtonLabel, { fontFamily: bold, fontSize: 16 * fontScale, lineHeight: 20 * fontScale }]}>
               {step === 'intro' ? 'Skip for now' : "I'm not sure"}
             </Text>
           </Pressable>
         </View>
       </ScrollView>
+      </View>
     </View>
   );
 }
@@ -263,9 +327,9 @@ export function PeriodSetupScreen({
 type Colors = Appearance['colors'];
 
 /** Calendar month grid for picking the last period start date. No future dates allowed. */
-function DatePickerContent({ value, today, onChange, colors, fontScale }: {
+function DatePickerContent({ value, today, onChange, colors, fontScale, titleFont }: {
   value: string | null; today: string; onChange: (d: string) => void;
-  colors: Colors; fontScale: number;
+  colors: Colors; fontScale: number; titleFont?: string;
 }) {
   const todayParts = parseDate(today)!;
   const todayMonth: YearMonth = { year: todayParts.year, month: todayParts.month };
@@ -278,25 +342,37 @@ function DatePickerContent({ value, today, onChange, colors, fontScale }: {
 
   return (
     <>
-      <Text style={[styles.questionTitle, { color: colors.text, fontSize: 22 * fontScale }]}>
+      <Text style={[styles.questionTitle, { color: colors.text, fontFamily: titleFont, fontSize: 22 * fontScale }]}>
         When was the start of your last period?
       </Text>
-      <Text style={{ color: colors.textSecondary, fontSize: 14 * fontScale, lineHeight: 20 * fontScale }}>
+      <Text style={{ color: colors.text, fontSize: 14 * fontScale, lineHeight: 20 * fontScale }}>
         Tap on a date below to choose the start of your last period.
       </Text>
 
       {/* Month nav: title with chevron on left, arrows on right */}
       <View style={styles.monthNav}>
-        <Text style={{ color: colors.text, fontSize: 16 * fontScale, fontWeight: '600' }}>
-          {monthTitle(month)} ▾
-        </Text>
+        <View style={styles.monthTitle}>
+          <Text style={{ color: colors.text, fontFamily: titleFont, fontSize: 16 * fontScale, fontWeight: '700' }}>
+            {monthTitle(month)}
+          </Text>
+          <SymbolView
+            name={{ ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }}
+            size={18}
+            tintColor={colors.text}
+          />
+        </View>
         <View style={styles.monthArrows}>
           <Pressable
             onPress={() => setMonth(addMonths(month, -1))}
             accessibilityRole="button"
             accessibilityLabel="Previous month"
+            hitSlop={12}
           >
-            <Text style={{ color: colors.text, fontSize: 18 * fontScale }}>{'<'}</Text>
+            <SymbolView
+              name={{ ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' }}
+              size={20}
+              tintColor={colors.text}
+            />
           </Pressable>
           {/* Disabled when already on today's month — no future months */}
           <Pressable
@@ -310,23 +386,28 @@ function DatePickerContent({ value, today, onChange, colors, fontScale }: {
             accessibilityRole="button"
             accessibilityLabel="Next month"
             disabled={isCurrentMonth}
+            hitSlop={12}
             style={{ opacity: isCurrentMonth ? 0.3 : 1 }}
           >
-            <Text style={{ color: colors.text, fontSize: 18 * fontScale }}>{'>'}</Text>
+            <SymbolView
+              name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+              size={20}
+              tintColor={colors.text}
+            />
           </Pressable>
         </View>
       </View>
 
       {/* Full weekday headers (SUN–SAT) */}
-      <View style={styles.weekRow}>
+      <View style={[styles.weekRow, styles.weekBand, { backgroundColor: colors.backgroundElement }]}>
         {WEEKDAY_NAMES.map((name, i) => (
-          <Text key={i} style={[styles.weekCell, { color: colors.textSecondary, fontSize: 11 * fontScale }]}>
+          <Text key={i} style={[styles.weekCell, { color: colors.text, fontSize: 11 * fontScale }]}>
             {name}
           </Text>
         ))}
       </View>
 
-      {/* Day grid — selected = filled red, today = red outline, future = dimmed */}
+      {/* Day grid, as in Figma: chosen date = pink drop with red number, today = filled red circle, future = dimmed */}
       {grid.map((week, wi) => (
         <View key={wi} style={styles.weekRow}>
           {week.map((dateStr, di) => {
@@ -341,20 +422,20 @@ function DatePickerContent({ value, today, onChange, colors, fontScale }: {
                 disabled={isFuture}
                 accessibilityRole="button"
                 accessibilityLabel={`${dateStr}${isSelected ? ', selected' : ''}${isToday ? ', today' : ''}${isFuture ? ', future date' : ''}`}
-                style={[
-                  styles.dayCell,
-                  isSelected && styles.daySelected,
-                  isToday && !isSelected && styles.dayToday,
-                  isFuture && { opacity: 0.3 },
-                ]}
+                style={[styles.dayCell, isFuture && { opacity: 0.45 }]}
               >
-                <Text style={{
-                  color: isSelected ? '#fff' : colors.text,
-                  fontSize: 14 * fontScale,
-                  textAlign: 'center',
-                }}>
-                  {parseDate(dateStr)!.day}
-                </Text>
+                <View style={styles.dayMark}>
+                  {isSelected && <View style={styles.dayDrop} />}
+                  {isToday && !isSelected && <View style={styles.dayToday} />}
+                  <Text style={{
+                    color: isSelected ? OnboardingColors.brand : isToday ? OnboardingColors.white : colors.text,
+                    fontWeight: isSelected || isToday ? '700' : '400',
+                    fontSize: 14 * fontScale,
+                    textAlign: 'center',
+                  }}>
+                    {parseDate(dateStr)!.day}
+                  </Text>
+                </View>
               </Pressable>
             );
           })}
@@ -368,17 +449,23 @@ function DatePickerContent({ value, today, onChange, colors, fontScale }: {
  * Vertical wheel picker for numeric values (cycle length, period length).
  * Snaps to items on scroll; center item is visually prominent.
  */
-function WheelPickerContent({ title, subtitle, range, unit, value, onChange, colors, fontScale }: {
-  title: string; subtitle: string; range: number[]; unit: string;
+function WheelPickerContent({ title, subtitle, range, unit, defaultValue, value, onChange, colors, fontScale, titleFont }: {
+  title: string; subtitle: string; range: number[]; unit: string; defaultValue: number;
   value: number | null; onChange: (n: number) => void;
-  colors: Colors; fontScale: number;
+  colors: Colors; fontScale: number; titleFont?: string;
 }) {
   const scrollRef = useRef<ScrollView>(null);
-  const defaultIndex = Math.floor(range.length / 2);
+  const defaultIndex = range.indexOf(defaultValue);
   // Track which index is visually centered for styling.
   const [centerIndex, setCenterIndex] = useState(
     value != null ? range.indexOf(value) : defaultIndex,
   );
+
+  // contentOffset is ignored on web, so scroll to the starting item once on open.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: centerIndex * ITEM_HEIGHT, animated: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Called when scroll settles — update selection to whichever item is centered.
   function handleScrollEnd(y: number) {
@@ -389,14 +476,19 @@ function WheelPickerContent({ title, subtitle, range, unit, value, onChange, col
 
   return (
     <>
-      <Text style={[styles.questionTitle, { color: colors.text, fontSize: 22 * fontScale }]}>
+      <Text style={[styles.questionTitle, { color: colors.text, fontFamily: titleFont, fontSize: 22 * fontScale }]}>
         {title}
       </Text>
-      <Text style={{ color: colors.textSecondary, fontSize: 14 * fontScale, lineHeight: 20 * fontScale }}>
+      <Text style={{ color: colors.text, fontSize: 14 * fontScale, lineHeight: 20 * fontScale }}>
         {subtitle}
       </Text>
 
       <View style={[styles.wheelContainer, { height: PICKER_HEIGHT }]}>
+        {/* Center highlight bar, drawn first so it sits behind the numbers */}
+        <View pointerEvents="none" style={[styles.wheelHighlight, {
+          top: Math.floor(VISIBLE_COUNT / 2) * ITEM_HEIGHT,
+          backgroundColor: colors.backgroundElement,
+        }]} />
         <ScrollView
           ref={scrollRef}
           snapToInterval={ITEM_HEIGHT}
@@ -424,9 +516,9 @@ function WheelPickerContent({ title, subtitle, range, unit, value, onChange, col
                 >
                   <Text style={{
                     color: colors.text,
-                    fontSize: (dist === 0 ? 22 : Math.max(13, 18 - dist * 2)) * fontScale,
-                    fontWeight: dist === 0 ? '700' : '400',
-                    opacity: Math.max(0.3, 1 - dist * 0.15),
+                    // Figma: selected row is regular weight; rows shrink and fade with distance.
+                    fontSize: [20, 15, 12, 10][Math.min(dist, 3)] * fontScale,
+                    opacity: [1, 0.55, 0.45, 0.35][Math.min(dist, 3)],
                   }}>
                     {n} {unit}
                   </Text>
@@ -435,11 +527,6 @@ function WheelPickerContent({ title, subtitle, range, unit, value, onChange, col
             })}
           </View>
         </ScrollView>
-        {/* Center highlight line (non-interactive overlay) */}
-        <View pointerEvents="none" style={[styles.wheelHighlight, {
-          top: Math.floor(VISIBLE_COUNT / 2) * ITEM_HEIGHT,
-          borderColor: colors.backgroundElement,
-        }]} />
       </View>
     </>
   );
@@ -447,43 +534,75 @@ function WheelPickerContent({ title, subtitle, range, unit, value, onChange, col
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.four },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: Spacing.three,
-  },
-  backArrow: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  // Layout values below are copied from display-setup.tsx so both flows match.
+  frame: { flex: 1, width: '100%', maxWidth: 402, alignSelf: 'center' },
+  scroll: { flexGrow: 1, paddingHorizontal: Spacing.four, paddingBottom: 40 },
+  header: { minHeight: 98, paddingTop: Spacing.five, paddingBottom: Spacing.three },
+  headerRow: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  backButton: {
+    flexShrink: 0,
+    width: 50,
+    height: 50,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: 25,
+    borderWidth: 1,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 3,
+    elevation: 2,
   },
-  stepLabel: { flex: 1, alignItems: 'center', marginRight: 40 },
-  content: { gap: Spacing.three },
+  stepLabel: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  content: { flexGrow: 1, gap: Spacing.three },
+  introCenter: { justifyContent: 'center' },
   disabled: { opacity: 0.5 },
-  introContent: { alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.five },
+  introContent: { alignItems: 'center', gap: Spacing.three },
+  introIllustration: { width: 160, height: 160 },
   introTitle: { fontWeight: '700', textAlign: 'center' },
+  introText: { textAlign: 'center' },
   questionTitle: { fontWeight: '700' },
-  error: { color: '#A3151C', marginTop: Spacing.two },
-  actions: { gap: Spacing.two, marginTop: Spacing.four },
+  error: { color: OnboardingColors.brand, marginTop: Spacing.two, textAlign: 'center' },
+  actions: { width: '100%', alignItems: 'center', gap: Spacing.three, marginTop: Spacing.three },
   primaryButton: {
-    backgroundColor: '#A3151C',
-    borderRadius: 24,
-    paddingVertical: Spacing.three,
+    width: '100%',
+    minHeight: 48,
     alignItems: 'center',
-  },
-  primaryButtonText: { color: '#fff', fontWeight: '700' },
-  textButton: { alignItems: 'center', paddingVertical: Spacing.two },
-  textButtonLabel: { textDecorationLine: 'underline' },
-  dots: {
-    flexDirection: 'row',
     justifyContent: 'center',
-    gap: Spacing.one,
+    paddingHorizontal: Spacing.four,
+    paddingVertical: 12,
+    borderRadius: 100,
+    backgroundColor: OnboardingColors.brand,
+    shadowColor: OnboardingColors.brandPressed,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+    elevation: 2,
+  },
+  primaryButtonText: { color: OnboardingColors.white, fontWeight: '700', textAlign: 'center' },
+  textButton: {
+    minHeight: 51,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.four,
+    paddingVertical: 12,
+  },
+  textButtonLabel: {
+    color: OnboardingColors.brand,
+    fontWeight: '700',
+    textAlign: 'center',
+    textDecorationLine: 'underline',
+    textDecorationColor: OnboardingColors.brand,
+  },
+  dots: {
+    height: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
     marginTop: Spacing.three,
   },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  dot: { height: 8, borderRadius: 4 },
   // Calendar styles
   monthNav: {
     flexDirection: 'row',
@@ -491,17 +610,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: Spacing.two,
   },
-  monthArrows: { flexDirection: 'row', gap: Spacing.three },
+  monthTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  monthArrows: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   weekRow: { flexDirection: 'row' },
+  weekBand: { borderRadius: 4 },
   weekCell: { flex: 1, textAlign: 'center', paddingVertical: Spacing.one },
   dayCell: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: Spacing.two,
+    paddingVertical: Spacing.one,
   },
-  daySelected: { backgroundColor: '#A3151C', borderRadius: 20 },
-  dayToday: { borderWidth: 1.5, borderColor: '#A3151C', borderRadius: 20 },
+  // 32x32 box; the drop or circle is drawn behind the number.
+  dayMark: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  // Drop: a rounded square turned 45°, with the top corner left sharp.
+  dayDrop: {
+    position: 'absolute',
+    width: 28,
+    height: 28,
+    backgroundColor: CHOSEN_DATE_PINK,
+    borderRadius: 14,
+    borderTopLeftRadius: 0,
+    transform: [{ rotate: '45deg' }],
+  },
+  dayToday: {
+    position: 'absolute',
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: OnboardingColors.brand,
+  },
   // Wheel picker styles
   wheelContainer: { overflow: 'hidden', marginTop: Spacing.two },
   wheelItem: { height: ITEM_HEIGHT, justifyContent: 'center', alignItems: 'center' },
@@ -510,7 +648,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: ITEM_HEIGHT,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
+    borderRadius: 4,
   },
 });
