@@ -28,7 +28,7 @@ function setup(overrides: Partial<PeriodSetupScreenProps> = {}) {
 
 test('intro shows tracking heading', () => {
   setup();
-  expect(screen.getByText("Let's start tracking your period!")).toBeTruthy();
+  expect(screen.getByText("Let’s start tracking your period!")).toBeTruthy();
 });
 
 test('Continue on intro advances to last period step', async () => {
