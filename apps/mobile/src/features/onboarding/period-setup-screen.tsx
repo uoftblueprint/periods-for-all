@@ -553,7 +553,8 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
     elevation: 2,
   },
-  stepLabel: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    // Right margin = back button (50) + gap, so the title is centred on the screen.
+  stepLabel: { flex: 1, alignItems: 'center', justifyContent: 'center', marginRight: 50 + Spacing.three },
   content: { flexGrow: 1, gap: Spacing.three },
   introCenter: { justifyContent: 'center' },
   disabled: { opacity: 0.5 },
