@@ -59,3 +59,14 @@ test('completion controls delegate the whole task and disabled mode blocks every
   expect(screen.getByRole('button', { name: 'Add a task' }).props.accessibilityState.disabled).toBe(true);
   expect(screen.getByRole('button', { name: 'Edit A very long walk that must remain readable' }).props.accessibilityState.disabled).toBe(true);
 });
+
+test('the budget follows planned spend in order and ignores planned recharge', () => {
+  const [walk, rest] = tasks;
+  const later = { ...walk, id: 'later', name: 'Laundry', amount: 1 };
+  const onEditTask = jest.fn();
+  render(<TaskList tasks={[walk, { ...rest, completion: null }, later]} balance={3}
+    appearance={{ ...appearance, fontScale: 2 }} onAddTask={jest.fn()} onEditTask={onEditTask} onToggleCompletion={jest.fn()} />);
+  expect(screen.getByText('Tasks Over Today’s Spoons')).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'Edit Laundry' }));
+  expect(onEditTask).toHaveBeenCalledWith(later);
+});
