@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PropsWithChildren } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { Spacing } from '@/constants/theme';
+import { Pressable, ScrollView, Text, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { AppButton } from '@/components/app-button';
+import { ControlSize, Spacing } from '@/constants/theme';
 import { describeDate, parseDate } from '@/features/calendar/calendar-dates';
 import type { Answers, SaveStatus } from '@/features/health/autosave';
 import { EMOTIONAL_SYMPTOM_OPTIONS, PHYSICAL_SYMPTOM_OPTIONS } from '@/features/health/catalog';
@@ -12,6 +13,7 @@ import { SymptomPicker } from '@/features/health/symptom-picker';
 import { isOnOrAfter, shiftDay, shortDayTitle } from '@/features/health/local-date';
 import { useDailyLog } from '@/features/health/use-daily-log';
 import type { Appearance } from '@/features/settings/appearance';
+import { getScreenLayout } from '@/foundation/screen-layout';
 
 export type DailyLogScreenProps = {
   date: LocalDate;
@@ -57,6 +59,18 @@ export function DailyLogScreen({
   const scrollRef = useRef<ScrollView>(null);
   const { colors, fontScale } = appearance;
   const text = (size: number) => ({ color: colors.text, fontSize: size * fontScale });
+  // S4-08: one centred column on phones and iPad portrait, cards side by side in landscape.
+  // Only widths change between layouts, so rotating never remounts the inputs or loses a draft.
+  const window = useWindowDimensions();
+  const [availableWidth, setAvailableWidth] = useState(0);
+  const layout = getScreenLayout({
+    windowWidth: window.width,
+    windowHeight: window.height,
+    availableWidth,
+    textScale: fontScale * window.fontScale,
+  });
+  const measured = availableWidth > 0;
+  const cell: ViewStyle = { width: measured ? layout.columnWidth : '100%' };
 
   // Replacing or clearing a blocked exit tells its owner the user stayed (resolves the guard false).
   function setBlocked(next: BlockedExit | null) {
@@ -131,124 +145,149 @@ export function DailyLogScreen({
     <ScrollView
       ref={scrollRef}
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={{ padding: Spacing.three, gap: Spacing.three }}
+      // The route's screen already pads the sides; padding again here cut off long chips on narrow phones.
+      contentContainerStyle={{ paddingVertical: Spacing.three }}
     >
-      
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-        <ArrowButton
-          label="Previous day"
-          glyph="‹"
-          appearance={appearance}
-          disabled={leaving}
-          onPress={() => void leave(() => onDateChange(shiftDay(date, -1)))}
-        />
-        <Text
-          accessibilityRole="header"
-          accessibilityLabel={`${isToday ? 'Today, ' : ''}${describeDate(parsed)}`}
-          style={[text(18), { flex: 1, textAlign: 'center' }]}
-        >
-          {isToday ? 'Today · ' : ''}
-          <Text style={{ fontWeight: '700' }}>{shortDayTitle(parsed)}</Text>
-        </Text>
-        <ArrowButton
-          label="Next day"
-          glyph="›"
-          appearance={appearance}
-          disabled={nextDisabled}
-          onPress={() => void leave(() => onDateChange(shiftDay(date, 1)))}
-        />
-      </View>
-
-      {log.phase === 'loading' && <Text style={text(16)}>Loading…</Text>}
-
-      {log.phase === 'error' && (
-        <View style={{ gap: Spacing.two }}>
-          <Text accessibilityRole="alert" style={text(16)}>Could not load this day.</Text>
-          <Chip label="Try again" appearance={appearance} onPress={log.retry} />
-        </View>
-      )}
-
-      {log.phase === 'ready' && (
-        <>
-          {/* a visible save status. Kept small, under the date. */}
-          <View
-            accessibilityRole={blocked ? 'alert' : undefined}
-            style={{ alignItems: 'center', gap: Spacing.two, marginTop: -Spacing.two }}
-          >
+      <View
+        testID="daily-log-content"
+        onLayout={(event) => setAvailableWidth(event.nativeEvent.layout.width)}
+        style={{ width: '100%', alignItems: 'center' }}
+      >
+        <View style={{ width: measured ? layout.contentWidth : '100%', gap: Spacing.three }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+            <ArrowButton
+              label="Previous day"
+              glyph="‹"
+              appearance={appearance}
+              disabled={leaving}
+              onPress={() => void leave(() => onDateChange(shiftDay(date, -1)))}
+            />
             <Text
-              accessibilityLiveRegion="polite"
-              style={{ color: colors.textSecondary, fontSize: 14 * fontScale, minHeight: 20 * fontScale }}
+              accessibilityRole="header"
+              accessibilityLabel={`${isToday ? 'Today, ' : ''}${describeDate(parsed)}`}
+              style={[text(18), { flex: 1, textAlign: 'center' }]}
             >
-              {blocked ? 'Not saved yet' : statusText[log.status]}
+              {isToday ? 'Today · ' : ''}
+              <Text style={{ fontWeight: '700' }}>{shortDayTitle(parsed)}</Text>
             </Text>
-            {(blocked || log.status === 'error') && (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.two }}>
-                {blocked ? (
-                  <>
-                    <Chip
-                      label="Retry"
-                      appearance={appearance}
-                      disabled={leaving}
-                      onPress={() => void leave(blocked.go, blocked.stay)}
-                    />
-                    <Chip label="Stay" appearance={appearance} onPress={() => setBlocked(null)} />
-                  </>
-                ) : (
-                  <Chip label="Try again" appearance={appearance} onPress={log.autosave.retry} />
+            <ArrowButton
+              label="Next day"
+              glyph="›"
+              appearance={appearance}
+              disabled={nextDisabled}
+              onPress={() => void leave(() => onDateChange(shiftDay(date, 1)))}
+            />
+          </View>
+
+          {log.phase === 'loading' && <Text style={text(16)}>Loading…</Text>}
+
+          {log.phase === 'error' && (
+            <View style={{ gap: Spacing.two }}>
+              <Text accessibilityRole="alert" style={text(16)}>Could not load this day.</Text>
+              <AppButton label="Try again" appearance={appearance} onPress={log.retry} />
+            </View>
+          )}
+
+          {log.phase === 'ready' && (
+            <>
+              {/* a visible save status. Kept small, under the date. */}
+              <View
+                accessibilityRole={blocked ? 'alert' : undefined}
+                style={{ alignItems: 'center', gap: Spacing.two, marginTop: -Spacing.two }}
+              >
+                <Text
+                  accessibilityLiveRegion="polite"
+                  style={{ color: colors.textSecondary, fontSize: 14 * fontScale, minHeight: 20 * fontScale }}
+                >
+                  {blocked ? 'Not saved yet' : statusText[log.status]}
+                </Text>
+                {(blocked || log.status === 'error') && (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.two }}>
+                    {blocked ? (
+                      <>
+                        <AppButton
+                          label="Retry"
+                          appearance={appearance}
+                          disabled={leaving}
+                          onPress={() => void leave(blocked.go, blocked.stay)}
+                        />
+                        <AppButton label="Stay" appearance={appearance} onPress={() => setBlocked(null)} />
+                      </>
+                    ) : (
+                      <AppButton label="Try again" appearance={appearance} onPress={log.autosave.retry} />
+                    )}
+                  </View>
                 )}
               </View>
-            )}
-          </View>
-          <AnswerControls draft={log.draft} appearance={appearance} set={log.autosave.setField} />
-          <Card appearance={appearance}>
-            <ReflectionInput
-              value={log.draft.reflection ?? ''}
-              onChangeText={(value) => log.autosave.setField('reflection', value)}
-              onBlur={log.autosave.blurReflection}
-              appearance={appearance}
-            />
-          </Card>
-        </>
-      )}
+              <View
+                testID="daily-log-cards"
+                style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: Spacing.three }}
+              >
+                <AnswerControls draft={log.draft} appearance={appearance} set={log.autosave.setField} cell={cell} />
+                <View style={cell} testID="daily-log-card">
+                  <Card appearance={appearance}>
+                    <ReflectionInput
+                      value={log.draft.reflection ?? ''}
+                      onChangeText={(value) => log.autosave.setField('reflection', value)}
+                      onBlur={log.autosave.blurReflection}
+                      appearance={appearance}
+                    />
+                  </Card>
+                </View>
+              </View>
+            </>
+          )}
 
-      <Chip label="Done" appearance={appearance} disabled={leaving} onPress={() => void leave(onExit)} />
+          <AppButton label="Done" appearance={appearance} disabled={leaving} onPress={() => void leave(onExit)} />
+        </View>
+      </View>
     </ScrollView>
   );
 }
 
 // S3-04's Mood/Flow pickers and S3-05's symptom picker. Mood and Flow have no heading of their
 // own, so their cards keep the Figma title bar; the symptom pickers show their own heading.
-function AnswerControls({ draft, appearance, set }: {
+function AnswerControls({ draft, appearance, set, cell }: {
   draft: Answers;
   appearance: Appearance;
   set: <K extends keyof Answers>(field: K, value: Answers[K]) => void;
+  /** Width of one card in the current layout. */
+  cell: ViewStyle;
 }) {
   return (
     <>
-      <Card title="Mood" appearance={appearance}>
-        <MoodPicker value={draft.mood} onChange={(value) => set('mood', value)} appearance={appearance} />
-      </Card>
-      <Card title="Flow" appearance={appearance}>
-        <FlowPicker value={draft.flow} onChange={(value) => set('flow', value)} appearance={appearance} />
-      </Card>
-      <Card appearance={appearance}>
-        <SymptomPicker
-          label="Physical Symptoms"
-          options={PHYSICAL_SYMPTOM_OPTIONS}
-          value={draft.physicalSymptoms}
-          onChange={(value) => set('physicalSymptoms', value)}
-          appearance={appearance}
-        />
-      </Card>
-      <Card appearance={appearance}>
-        <SymptomPicker
-          label="Emotional Symptoms"
-          options={EMOTIONAL_SYMPTOM_OPTIONS}
-          value={draft.emotionalSymptoms}
-          onChange={(value) => set('emotionalSymptoms', value)}
-          appearance={appearance}
-        />
-      </Card>
+      <View style={cell} testID="daily-log-card">
+        <Card title="Mood" appearance={appearance}>
+          <MoodPicker value={draft.mood} onChange={(value) => set('mood', value)} appearance={appearance} />
+        </Card>
+      </View>
+      <View style={cell} testID="daily-log-card">
+        <Card title="Flow" appearance={appearance}>
+          <FlowPicker value={draft.flow} onChange={(value) => set('flow', value)} appearance={appearance} />
+        </Card>
+      </View>
+      <View style={cell} testID="daily-log-card">
+        <Card appearance={appearance}>
+          <SymptomPicker
+            label="Physical Symptoms"
+            options={PHYSICAL_SYMPTOM_OPTIONS}
+            value={draft.physicalSymptoms}
+            onChange={(value) => set('physicalSymptoms', value)}
+            appearance={appearance}
+          />
+        </Card>
+      </View>
+      <View style={cell} testID="daily-log-card">
+        <Card appearance={appearance}>
+          <SymptomPicker
+            label="Emotional Symptoms"
+            options={EMOTIONAL_SYMPTOM_OPTIONS}
+            value={draft.emotionalSymptoms}
+            onChange={(value) => set('emotionalSymptoms', value)}
+            appearance={appearance}
+          />
+        </Card>
+      </View>
     </>
   );
 }
@@ -306,45 +345,9 @@ function ArrowButton({ label, glyph, disabled, appearance, onPress }: {
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+      style={{ minWidth: ControlSize.minTouchTarget, minHeight: ControlSize.minTouchTarget, alignItems: 'center', justifyContent: 'center' }}
     >
       <Text style={{ color: disabled ? colors.textSecondary : colors.text, fontSize: 28 * fontScale }}>{glyph}</Text>
-    </Pressable>
-  );
-}
-
-function Chip({ label, text, selected, disabled = false, appearance, onPress }: {
-  label: string;
-  text?: string;
-  selected?: boolean;
-  disabled?: boolean;
-  appearance: Appearance;
-  onPress: () => void;
-}) {
-  const { colors, fontScale } = appearance;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={{
-        minHeight: 44,
-        minWidth: 44,
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: Spacing.three,
-        borderRadius: Spacing.two,
-        borderWidth: selected ? 3 : 1,
-        borderColor: colors.text,
-        backgroundColor: selected ? colors.backgroundSelected : colors.backgroundElement,
-        opacity: disabled ? 0.5 : 1,
-      }}
-    >
-      <Text style={{ color: colors.text, fontSize: 16 * fontScale }}>
-        {selected ? '✓ ' : ''}{text ?? label}
-      </Text>
     </Pressable>
   );
 }

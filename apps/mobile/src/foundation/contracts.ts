@@ -24,8 +24,11 @@ export type Settings = {
   colorScheme: (typeof colorSchemes)[number];
   reduceMotion: boolean;
 };
+// S4-08: first-run users start with large text (Holly's request), using the existing
+// 'large' option rather than bigger base font sizes, so the size is scaled once.
+// Saved choices always win over these defaults; see firstRunSettings().
 export const defaultSettings: Settings = {
-  textSize: 'standard', colorScheme: 'light', reduceMotion: false,
+  textSize: 'large', colorScheme: 'light', reduceMotion: false,
 };
 
 export type LoginScreenProps = {

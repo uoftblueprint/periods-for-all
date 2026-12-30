@@ -9,17 +9,20 @@ export function focusHeading(target: Text | null) {
   else AccessibilityInfo.sendAccessibilityEvent(target, 'focus');
 }
 
-export function PreviewScreen({ title, children, appearance, autoFocusTitle = false }: PropsWithChildren<{
+export function PreviewScreen({ title, children, appearance, autoFocusTitle = false, wide = false }: PropsWithChildren<{
   title: string;
   appearance?: Appearance;
   autoFocusTitle?: boolean;
+  /** Use the full width (for screens that lay out their own columns, like the daily log). */
+  wide?: boolean;
 }>) {
   const heading = useRef<Text>(null);
   const visible = useRef(false);
   return (
     <ScrollView
       style={appearance && { backgroundColor: appearance.colors.background }}
-      contentContainerStyle={{ padding: 24, gap: 16, maxWidth: 700 }}
+      // S4-08: content is centred on wide screens (iPad) instead of sticking to the left edge.
+      contentContainerStyle={{ padding: 24, gap: 16, width: '100%', maxWidth: wide ? undefined : 700, alignSelf: 'center' }}
     >
       <Text
         ref={heading}

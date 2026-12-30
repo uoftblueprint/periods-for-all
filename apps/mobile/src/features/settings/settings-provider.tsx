@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { defaultSettings, type Settings } from '@/foundation/contracts';
+import { PixelRatio } from 'react-native';
+import type { Settings } from '@/foundation/contracts';
 import { loadSettings, saveSettings } from './settings-storage';
-import { loadInitialSettings, saveSettingsSafely } from './settings-helpers';
+import { firstRunSettings, loadInitialSettings, saveSettingsSafely } from './settings-helpers';
 
 type SettingsContextValue = {
   settings: Settings;
@@ -15,12 +16,14 @@ type SettingsContextValue = {
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<Settings>(defaultSettings);
+  // Shown until saved preferences load, and kept if nothing is saved yet (S4-08).
+  const [firstRun] = useState(() => firstRunSettings(PixelRatio.getFontScale()));
+  const [settings, setSettings] = useState<Settings>(firstRun);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
-  const latest = useRef<Settings>(defaultSettings);
+  const latest = useRef<Settings>(firstRun);
   const loaded = useRef(false);
   const mounted = useRef(true);
   const pending = useRef<Partial<Settings>>({});
@@ -50,7 +53,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     let active = true;
     async function load() {
       await saveQueue.current;
-      const result = await loadInitialSettings(loadSettings, defaultSettings);
+      const result = await loadInitialSettings(loadSettings, firstRun);
       if (!active) return;
       setLoadError(result.error);
       setError(result.error);
@@ -79,7 +82,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
     void load();
     return () => { active = false; };
-  }, [attempt, save]);
+  }, [attempt, save, firstRun]);
 
   const retryLoad = useCallback(() => {
     loaded.current = false;

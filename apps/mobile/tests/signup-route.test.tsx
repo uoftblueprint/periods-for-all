@@ -16,6 +16,10 @@ jest.mock('expo-router', () => ({
   router: { back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => false) },
 }));
 jest.mock('expo-router/react-navigation', () => ({ usePreventRemove: () => {} }));
+// The route reads text size and theme from settings; first-run defaults are enough here.
+jest.mock('@/features/settings/settings-provider', () => ({
+  useSettings: () => ({ settings: require('@/foundation/contracts').defaultSettings }),
+}));
 // Stands in for the real Supabase loader, so we can see whether the route used it.
 jest.mock('@/features/auth/load-supabase-signup', () => ({
   loadSupabaseSignUp: () => mockLoadSupabaseSignUp(),
@@ -96,4 +100,10 @@ test('demo mode: never loads Supabase', async () => {
   expect(mockLoadSupabaseSignUp).not.toHaveBeenCalled();
   expect(mockRealSignUp).not.toHaveBeenCalled();
   expect(screen.getByText(/Check your email for next steps/)).toBeTruthy();
+});
+
+test('S4-08: a first-run user sees signup at the Large default text size', async () => {
+  await renderRoute();
+  // 16pt body text x 1.25 (Large), applied once.
+  expect(screen.getByText('Name')).toHaveStyle({ fontSize: 20 });
 });

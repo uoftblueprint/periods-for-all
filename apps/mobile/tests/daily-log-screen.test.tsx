@@ -7,6 +7,13 @@ import type { DailyLog, HealthStore } from '@/features/health/contracts';
 import { getAppearance } from '@/features/settings/appearance';
 import { defaultSettings } from '@/foundation/contracts';
 
+// S4-08: tests can change the window size (rotation) and the phone's own text size.
+let mockWindow = { width: 390, height: 844, scale: 2, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => mockWindow,
+}));
+
 const TODAY = '2026-11-07';
 const blank = (date: string): DailyLog => ({
   date, mood: null, flow: null, physicalSymptoms: null, emotionalSymptoms: null, reflection: null,
@@ -300,4 +307,50 @@ test('unmount during an in-flight exit save immediately cancels the route guard'
   expect(result).toBe(false); // cancellation must not wait for the network
   await act(async () => finishSave({ ...blank(TODAY), mood: 'sad' }));
   expect(result).toBe(false);
+});
+
+// ---- S4-08: phone/iPad layout ----
+const cardWidths = () => screen.getAllByTestId('daily-log-card').map((cell) => cell.props.style.width);
+function measure(width: number) {
+  fireEvent(screen.getByTestId('daily-log-content'), 'layout', {
+    nativeEvent: { layout: { x: 0, y: 0, width, height: 1000 } },
+  });
+}
+
+test('rotating an iPad keeps half-typed text and moves the cards side by side', async () => {
+  mockWindow = { width: 834, height: 1194, scale: 2, fontScale: 1 };
+  const { rerender } = setup();
+  const input = await screen.findByLabelText('Daily Reflection');
+  fireEvent.changeText(input, 'Half-typed thought');
+
+  measure(834 - 80);
+  expect(cardWidths()).toEqual([450, 450, 450, 450, 450]); // one centred column (Large text)
+
+  mockWindow = { width: 1194, height: 834, scale: 2, fontScale: 1 };
+  rerender({});
+  measure(1194 - 80);
+  expect(cardWidths()).toEqual(Array(5).fill((1114 - 32) / 3)); // three across
+
+  // Same input, not a remounted one, so nothing typed is lost.
+  expect(screen.getByLabelText('Daily Reflection')).toBe(input);
+  expect(input).toHaveProp('value', 'Half-typed thought');
+  mockWindow = { width: 390, height: 844, scale: 2, fontScale: 1 };
+});
+
+test('at 200% text an iPad in landscape shows two wider cards instead of three', async () => {
+  // Large text (1.25x) on a phone set to 1.6x is 2x in total.
+  mockWindow = { width: 1194, height: 834, scale: 2, fontScale: 1.6 };
+  setup();
+  await screen.findByLabelText('Daily Reflection');
+  measure(1194 - 80);
+  expect(cardWidths()).toEqual(Array(5).fill((1114 - 16) / 2));
+  expect(screen.getByRole('button', { name: 'Done' })).toBeOnTheScreen();
+  mockWindow = { width: 390, height: 844, scale: 2, fontScale: 1 };
+});
+
+test('a phone uses the full width for every card', async () => {
+  setup();
+  await screen.findByLabelText('Daily Reflection');
+  measure(390 - 80);
+  expect(cardWidths()).toEqual(Array(5).fill(310));
 });

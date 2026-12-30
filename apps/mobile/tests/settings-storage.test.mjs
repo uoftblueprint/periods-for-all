@@ -60,7 +60,7 @@ for (const textSize of ['standard', 'large', 'extraLarge', 'largest']) {
 
 // Field-by-field rules are covered in normalize-settings.test.mjs; these check loading uses them.
 for (const [description, settings, expected] of [
-  ['unknown text size', { ...sample, textSize: 'huge' }, { ...sample, textSize: 'standard' }],
+  ['unknown text size', { ...sample, textSize: 'huge' }, { ...sample, textSize: defaultSettings.textSize }],
   ['unknown colour scheme', { ...sample, colorScheme: 'sepia' }, { ...sample, colorScheme: 'light' }],
   ['string motion value', { ...sample, reduceMotion: 'false' }, { ...sample, reduceMotion: false }],
   ['missing motion value', { textSize: 'large', colorScheme: 'dark' }, { ...sample, reduceMotion: false }],

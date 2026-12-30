@@ -67,7 +67,7 @@ export default function DailyLogRoute() {
   }
 
   return (
-    <PreviewScreen title="Daily log" appearance={appearance}>
+    <PreviewScreen title="Daily log" appearance={appearance} wide>
       <RequireHealthStore appearance={appearance}>
         {(store, userId) => (
           <DailyLogScreen

@@ -101,5 +101,32 @@ export const FontScale: Readonly<Record<Settings['textSize'], number>> = {
   largest: 1.75,
 };
 
+/**
+ * S4-08: shared control sizes, in points before text scaling. Labels are scaled only by the
+ * text size setting (appearance.fontScale), never again here, so the Large default applies once.
+ */
+export const ControlSize = {
+  /** Action buttons (Continue, Try again, Done…). */
+  buttonMinHeight: 56,
+  /** Choice chips (symptoms, "No symptoms"…). */
+  chipMinHeight: 48,
+  /** Smallest tap area for anything pressable, including icon and text-only buttons. */
+  minTouchTarget: 48,
+  paddingHorizontal: Spacing.four,
+  /** Chips sit several to a row, so they use less side padding. */
+  chipPaddingHorizontal: Spacing.three,
+  paddingVertical: 12,
+  /** Pill shape, as in the Figma buttons. */
+  radius: 999,
+  /** Label size before fontScale: 20pt at the Large default. */
+  labelSize: 16,
+  borderWidth: 1,
+  /** A selected choice also shows a ✓, so selection never relies on colour alone. */
+  selectedBorderWidth: 3,
+  /** Keyboard focus ring, drawn outside the border so it never hides the selected state. */
+  focusOutlineWidth: 3,
+  focusOutlineOffset: 2,
+} as const;
+
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

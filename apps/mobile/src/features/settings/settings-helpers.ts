@@ -1,7 +1,8 @@
 // F01: two small helpers used by settings-provider.tsx.
 // They have no React in them, so they can be tested with fake storage.
 
-import type { Settings } from '@/foundation/contracts';
+import { FontScale } from '@/constants/theme';
+import { defaultSettings, type Settings } from '@/foundation/contracts';
 
 /** Messages that are safe to show on screen. */
 export const SETTINGS_MESSAGES = {
@@ -10,7 +11,19 @@ export const SETTINGS_MESSAGES = {
 } as const;
 
 /**
- * Loads saved preferences when the app starts.
+ * S4-08: what someone sees before they have saved any preferences on this device.
+ * The default is large text. React Native multiplies our text size by the phone's own text
+ * size, so if the phone already enlarges text at least as much as 'large', we keep 'standard'
+ * instead of scaling twice.
+ */
+export function firstRunSettings(systemFontScale: number): Settings {
+  const systemAlreadyLarge = Number.isFinite(systemFontScale) && systemFontScale >= FontScale.large;
+  return { ...defaultSettings, textSize: systemAlreadyLarge ? 'standard' : defaultSettings.textSize };
+}
+
+/**
+ * Loads saved preferences when the app starts. Saved preferences are returned unchanged;
+ * `defaults` is used only when nothing is saved or the read fails.
  */
 
 export async function loadInitialSettings(

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Spacing } from '@/constants/theme';
+import { ControlSize, Spacing } from '@/constants/theme';
 import type { Appearance } from '@/features/settings/appearance';
 import {
   addMonths, buildMonthGrid, monthTitle, parseDate, parseMonth, type YearMonth,
@@ -295,6 +295,7 @@ function DatePickerContent({ value, today, onChange, colors, fontScale }: {
             onPress={() => setMonth(addMonths(month, -1))}
             accessibilityRole="button"
             accessibilityLabel="Previous month"
+            style={styles.monthArrow}
           >
             <Text style={{ color: colors.text, fontSize: 18 * fontScale }}>{'<'}</Text>
           </Pressable>
@@ -310,7 +311,7 @@ function DatePickerContent({ value, today, onChange, colors, fontScale }: {
             accessibilityRole="button"
             accessibilityLabel="Next month"
             disabled={isCurrentMonth}
-            style={{ opacity: isCurrentMonth ? 0.3 : 1 }}
+            style={[styles.monthArrow, { opacity: isCurrentMonth ? 0.3 : 1 }]}
           >
             <Text style={{ color: colors.text, fontSize: 18 * fontScale }}>{'>'}</Text>
           </Pressable>
@@ -453,14 +454,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Spacing.three,
   },
+  // S4-08: shared tap sizes for Back, Continue and the month arrows.
   backArrow: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: ControlSize.minTouchTarget,
+    height: ControlSize.minTouchTarget,
+    borderRadius: ControlSize.minTouchTarget / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepLabel: { flex: 1, alignItems: 'center', marginRight: 40 },
+  stepLabel: { flex: 1, alignItems: 'center', marginRight: ControlSize.minTouchTarget },
   content: { gap: Spacing.three },
   disabled: { opacity: 0.5 },
   introContent: { alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.five },
@@ -471,11 +473,14 @@ const styles = StyleSheet.create({
   primaryButton: {
     backgroundColor: '#A3151C',
     borderRadius: 24,
+    minHeight: ControlSize.buttonMinHeight,
     paddingVertical: Spacing.three,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   primaryButtonText: { color: '#fff', fontWeight: '700' },
-  textButton: { alignItems: 'center', paddingVertical: Spacing.two },
+  // S4-08: "Skip for now" / "I'm not sure" get a full-size tap area.
+  textButton: { alignItems: 'center', justifyContent: 'center', minHeight: ControlSize.minTouchTarget, paddingVertical: Spacing.two },
   textButtonLabel: { textDecorationLine: 'underline' },
   dots: {
     flexDirection: 'row',
@@ -491,7 +496,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: Spacing.two,
   },
-  monthArrows: { flexDirection: 'row', gap: Spacing.three },
+  monthArrows: { flexDirection: 'row', gap: Spacing.one },
+  monthArrow: {
+    minWidth: ControlSize.minTouchTarget,
+    minHeight: ControlSize.minTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   weekRow: { flexDirection: 'row' },
   weekCell: { flex: 1, textAlign: 'center', paddingVertical: Spacing.one },
   dayCell: {
