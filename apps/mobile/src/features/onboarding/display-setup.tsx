@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { OnboardingColors, OnboardingFonts, Spacing } from '@/constants/theme';
+import { ControlSize, OnboardingColors, OnboardingFonts, Spacing } from '@/constants/theme';
 import { getAppearance } from '@/features/settings/appearance';
 import { focusHeading } from '@/foundation/preview-screen';
 import type { Settings } from '@/foundation/contracts';
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   dot: { height: 8, borderRadius: 4 },
   primaryButton: {
     width: '100%',
-    minHeight: 48,
+    minHeight: ControlSize.buttonMinHeight,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.four,

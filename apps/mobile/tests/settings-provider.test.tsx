@@ -1,5 +1,6 @@
-import { beforeEach, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import { act, render, waitFor } from '@testing-library/react-native';
+import { PixelRatio } from 'react-native';
 import { SettingsProvider, useSettings } from '@/features/settings/settings-provider';
 import { loadSettings, saveSettings } from '@/features/settings/settings-storage';
 import { defaultSettings, type Settings } from '@/foundation/contracts';
@@ -54,7 +55,7 @@ test.each([false, true])('read failure rejects early edits and retry preserves t
   expect(value.isLoading).toBe(true);
   await waitFor(() => expect(value.isLoading).toBe(false));
   expect(value.loadError).toBeNull();
-  expect(value.settings).toEqual({ ...defaultSettings, textSize: earlyEdit ? 'largest' : 'standard', colorScheme: 'dark' });
+  expect(value.settings).toEqual({ ...defaultSettings, textSize: earlyEdit ? 'largest' : defaultSettings.textSize, colorScheme: 'dark' });
 });
 
 test.each([false, true])('save failure rejects without an unhandled background error, retains choices and retries (early: %s)', async (earlyEdit) => {
@@ -93,4 +94,34 @@ test('writes serialize, recover after failure, and only the newest write control
   expect(save).toHaveBeenCalledTimes(2);
   expect(save).toHaveBeenLastCalledWith({ ...defaultSettings, textSize: 'largest', colorScheme: 'dark' });
   expect(value.error).toBeNull();
+});
+
+// S4-08: first-run defaults never overwrite or get saved over a returning user's choices.
+afterEach(() => { jest.restoreAllMocks(); });
+
+test('first run shows Large before and after loading, and does not save the defaults', async () => {
+  jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(1); // phone at its normal text size
+  const reading = Promise.withResolvers<Settings | null>();
+  load.mockReturnValue(reading.promise);
+  render(<SettingsProvider><Probe /></SettingsProvider>);
+  expect(value.settings.textSize).toBe('large'); // already large while loading (login/onboarding)
+  await act(async () => reading.resolve(null));
+  expect(value.settings).toEqual({ textSize: 'large', colorScheme: 'light', reduceMotion: false });
+  expect(save).not.toHaveBeenCalled();
+});
+
+test('a returning user keeps their saved Standard text and theme', async () => {
+  const stored: Settings = { textSize: 'standard', colorScheme: 'highContrast', reduceMotion: true };
+  load.mockResolvedValue(stored);
+  render(<SettingsProvider><Probe /></SettingsProvider>);
+  await waitFor(() => expect(value.isLoading).toBe(false));
+  expect(value.settings).toEqual(stored);
+  expect(save).not.toHaveBeenCalled();
+});
+
+test('first run when the phone text size is already large keeps Standard, so text is scaled once', async () => {
+  jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(1.5);
+  render(<SettingsProvider><Probe /></SettingsProvider>);
+  await waitFor(() => expect(value.isLoading).toBe(false));
+  expect(value.settings.textSize).toBe('standard');
 });

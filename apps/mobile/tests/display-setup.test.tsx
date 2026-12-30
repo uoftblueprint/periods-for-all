@@ -71,7 +71,8 @@ test('changing steps returns to the top, while changing a choice keeps the scrol
 
 for (const group of ['font', 'theme'] as const) {
   function Choices({ disabled = false }) {
-    const [settings, setSettings] = useState(defaultSettings);
+    // Start from Standard so index 0 is selected; the large first-run default is tested elsewhere.
+    const [settings, setSettings] = useState<Settings>({ ...defaultSettings, textSize: 'standard' });
     return group === 'font'
       ? <FontSizeStep disabled={disabled} value={settings.textSize} appearance={getAppearance(settings)}
           onChange={(textSize) => setSettings({ ...settings, textSize })} />

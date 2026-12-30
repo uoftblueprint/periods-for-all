@@ -3,6 +3,7 @@ import { AccessibilityInfo, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { SymbolView } from 'expo-symbols';
 import { AppButton } from '@/components/app-button';
 import type { SignupScreenProps } from '@/features/auth/signup-contracts';
+import type { Appearance } from '@/features/settings/appearance';
 import { usePreventRemove } from 'expo-router/react-navigation';
 
 
@@ -46,10 +47,14 @@ const styles = StyleSheet.create({
   }
 })
 
-export function SignUpScreen(props: SignupScreenProps) {
+// S4-08: like login, signup takes the appearance so a first-run user sees the Large default
+// and their theme here too. Without it the screen keeps its old look.
+type Props = SignupScreenProps & { appearance?: Appearance };
+
+export function SignUpScreen(props: Props) {
     return (
         <KeyboardAvoidingView
-            style={{ flex: 1 }}
+            style={{ flex: 1, backgroundColor: props.appearance?.colors.background }}
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
             <ScrollView
@@ -63,7 +68,13 @@ export function SignUpScreen(props: SignupScreenProps) {
     );
 }
 
-function SignUpForm(props: SignupScreenProps) {
+function SignUpForm(props: Props) {
+    const { appearance } = props;
+    const colors = appearance?.colors;
+    const fontScale = appearance?.fontScale ?? 1;
+    // Undefined without an appearance, so the old default text style still applies.
+    const text = (size: number) => appearance ? { color: colors?.text, fontSize: size * fontScale } : undefined;
+    const field = appearance ? { color: colors?.text, fontSize: 16 * fontScale, borderColor: colors?.text } : undefined;
     const [state, setState] = useState<'password' | 'details' | 'checkEmail' | 'completed'> ('details');
     const [firstName, setName] = useState('');
     const [email, setEmail] = useState('');
@@ -180,7 +191,7 @@ function SignUpForm(props: SignupScreenProps) {
     if (state === 'details') {
         return (
             <View>
-                <Text>
+                <Text style={text(16)}>
                     Name
                 </Text>
                 <TextInput
@@ -195,16 +206,17 @@ function SignUpForm(props: SignupScreenProps) {
                             setNameError(value.trim() ? '' : 'Enter your first name.');
                         }
                     }}
-                    style={styles.input}
+                    placeholderTextColor={colors?.textSecondary}
+                    style={[styles.input, field]}
                 />
 
                 {!!nameError && (
-                    <Text accessibilityRole="alert" style={styles.error}>
+                    <Text accessibilityRole="alert" style={[styles.error, text(14)]}>
                         {nameError}
                     </Text>
                 )}
 
-                <Text>
+                <Text style={text(16)}>
                     Email
                 </Text>
 
@@ -224,14 +236,15 @@ function SignUpForm(props: SignupScreenProps) {
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
-                    style={styles.input}
+                    placeholderTextColor={colors?.textSecondary}
+                    style={[styles.input, field]}
                 />
 
                 {!!emailError && (
-                    <Text accessibilityRole="alert" style={styles.error}>{emailError}</Text>
+                    <Text accessibilityRole="alert" style={[styles.error, text(14)]}>{emailError}</Text>
                 )}
 
-                <AppButton label="Next" onPress={() => {
+                <AppButton appearance={appearance} label="Next" onPress={() => {
                     const nextNameError = firstName.trim()
                         ? ''
                         : 'Enter your first name.';
@@ -260,10 +273,10 @@ function SignUpForm(props: SignupScreenProps) {
 
         return (
             <View>
-                <Text>
+                <Text style={text(16)}>
                     Password
                 </Text>
-                <View style={[styles.input, styles.passwordField]}>
+                <View style={[styles.input, field, styles.passwordField]}>
                     <TextInput
                         accessibilityLabel="Password"
                         accessibilityHint={passwordError || 'Required. Use at least 8 characters, one uppercase letter, and one special character.'}
@@ -277,7 +290,8 @@ function SignUpForm(props: SignupScreenProps) {
                         secureTextEntry={!passwordVisible}
                         autoCapitalize="none"
                         autoCorrect={false}
-                        style={styles.passwordInput}
+                        placeholderTextColor={colors?.textSecondary}
+                        style={[styles.passwordInput, field && { color: field.color, fontSize: field.fontSize }]}
                     />
 
                     <Pressable
@@ -293,16 +307,16 @@ function SignUpForm(props: SignupScreenProps) {
                                 ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
                                 : { ios: 'eye', android: 'visibility', web: 'visibility' }}
                             size={22}
-                            tintColor="black"
+                            tintColor={colors?.text ?? 'black'}
                         />
                     </Pressable>
                 </View>
 
                 {!!passwordError && (
-                    <Text accessibilityRole="alert" style={styles.error}>{passwordError}</Text>
+                    <Text accessibilityRole="alert" style={[styles.error, text(14)]}>{passwordError}</Text>
                 )}
 
-                <Text>
+                <Text style={text(16)}>
                     Passwords must
                 </Text>
 
@@ -310,12 +324,13 @@ function SignUpForm(props: SignupScreenProps) {
                     <Text
                         key={check.label}
                         accessibilityLabel={`${check.valid ? 'Requirement met' : 'Requirement not met'}: ${check.label}`}
-                        style={{ color: check.valid ? '#216E39' : '#595959', marginBottom: 8 }}
+                        style={[{ color: check.valid ? '#216E39' : '#595959', marginBottom: 8 }, appearance && { color: check.valid ? colors?.text : colors?.textSecondary, fontSize: 16 * fontScale }]}
                     >
                         {check.valid ? '✓' : '○'} {check.label}
                     </Text>
                 ))}
                 <AppButton
+                    appearance={appearance}
                     label={isSubmitting ? 'Signing up...' : 'Next'}
                     busy={isSubmitting}
                     onPress={handleSignUp}
@@ -329,11 +344,12 @@ function SignUpForm(props: SignupScreenProps) {
     else if (state === 'checkEmail') {
         return (
             <View>
-                <Text>
+                <Text style={text(16)}>
                     Check your email for next steps. If you already have an
                     account, log in.
                 </Text>
                 <AppButton
+                    appearance={appearance}
                     label="Back to login"
                     onPress={props.onBackToLogin}
                 />

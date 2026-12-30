@@ -210,7 +210,8 @@ test('same-account re-login ignores late writes and clears the old draft without
   expect(f.store.markComplete).not.toHaveBeenCalled();
   expect(screen.queryByRole('button', { name: 'Private action' })).toBeNull();
   fireEvent.press(screen.getByRole('button', { name: /^Continue/ }));
-  expect(screen.getByRole('radio', { name: /Standard/ })).toBeChecked();
+  // The old draft (Largest) is gone; the first-run default (Large) is back.
+  expect(screen.getByRole('radio', { name: /^(✓ )?Large$/ })).toBeChecked();
   expect(f.mounts()).toBe(1);
 });
 

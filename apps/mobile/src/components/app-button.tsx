@@ -1,49 +1,56 @@
-import { Text, Pressable, View } from 'react-native';
-import { Colors, Spacing } from '../constants/theme';
-import type { Appearance } from '@/features/settings/appearance';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { Colors, ControlSize } from '../constants/theme';
 import type { AppButtonProps } from '../foundation/contracts';
 
 /**
- * A simple button component that can be used throughout the app. It supports a label, onPress handler, disabled state, and busy state.
- *
- * @components
- * @param {AppButtonProps} props - The properties for the button component, including label, onPress handler, disabled state, and busy state.
- * @param {string} props.label - The text label for the button.
- * @param {() => void} props.onPress - The function to call when the button is pressed.
- * @param {boolean} [props.disabled=false] - Whether the button is disabled. Defaults to false.
- * @param {boolean} [props.busy=false] - Whether the button is in a busy state. Defaults to false.
- * @returns A button component that can be used throughout the app.
+ * The shared button. Without `selected` it is an action button; with `selected` it is a
+ * choice chip (selected chips get a thicker border and a ✓). Sizes come from ControlSize (S4-08).
+ * Labels wrap instead of being cut off at large text sizes. Keyboard focus shows an outline,
+ * separate from the selected border, so the two states never look alike.
  */
 export function AppButton({ label, onPress, disabled = false, busy = false, selected, appearance }: AppButtonProps) {
     const colors = appearance?.colors ?? Colors.light;
+    const fontScale = appearance?.fontScale ?? 1;
+    const isChoice = selected !== undefined;
+    const [focused, setFocused] = useState(false);
+    const labelStyle = { color: colors.text, fontSize: ControlSize.labelSize * fontScale, textAlign: 'center' as const };
     return (
         <Pressable
             onPress={onPress}
             disabled={disabled || busy}
             accessibilityRole="button"
             accessibilityLabel={label}
-            accessibilityState={{disabled: disabled || busy, busy, selected}}
+            accessibilityState={{ disabled: disabled || busy, busy, selected }}
             aria-busy={busy}
-            style={({ pressed }) => [{
-                backgroundColor: appearance?.colors.backgroundElement,
-                minHeight: 44,
-                minWidth: 44,
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            style={({ pressed }) => ({
+                minHeight: isChoice ? ControlSize.chipMinHeight : ControlSize.buttonMinHeight,
+                minWidth: ControlSize.minTouchTarget,
+                maxWidth: '100%',
                 justifyContent: 'center',
                 alignItems: 'center',
-                paddingHorizontal: Spacing.two,
-                paddingVertical: Spacing.two,
-                borderRadius: Spacing.one,
+                paddingHorizontal: isChoice ? ControlSize.chipPaddingHorizontal : ControlSize.paddingHorizontal,
+                paddingVertical: ControlSize.paddingVertical,
+                borderRadius: ControlSize.radius,
+                borderWidth: selected ? ControlSize.selectedBorderWidth : ControlSize.borderWidth,
+                borderColor: selected ? colors.text : colors.textSecondary,
+                backgroundColor: selected ? colors.backgroundSelected : colors.backgroundElement,
                 opacity: disabled || busy ? 0.5 : pressed ? 0.75 : 1,
-                padding: Spacing.two
-        }, selected === undefined ? undefined : {
-            backgroundColor: selected ? colors.backgroundSelected : colors.backgroundElement,
-            borderWidth: selected ? 2 : 1,
-            borderColor: selected ? colors.text : colors.textSecondary,
-            borderRadius: 20,
-        }]}>
-                <Text style={appearance ? { color: colors.text, fontSize: 16 * appearance.fontScale } : undefined}>{label}</Text>
+                outlineWidth: focused ? ControlSize.focusOutlineWidth : 0,
+                outlineColor: colors.text,
+                outlineOffset: ControlSize.focusOutlineOffset,
+                outlineStyle: 'solid',
+            })}
+        >
+            <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '100%' }}>
+                {/* The ✓ is visual only; screen readers already announce "selected". */}
+                {selected && <Text accessible={false} importantForAccessibility="no" style={labelStyle}>✓ </Text>}
+                <Text style={[labelStyle, { flexShrink: 1 }]}>{label}</Text>
+            </View>
         </Pressable>
-    )
+    );
 }
 
 export default AppButton;

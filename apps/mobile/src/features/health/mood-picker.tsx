@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Spacing } from '@/constants/theme';
+import { ControlSize, Spacing } from '@/constants/theme';
 import type { Appearance } from '@/features/settings/appearance';
 import type { Mood } from '@/features/health/contracts';
 export type { Mood };
@@ -71,7 +71,14 @@ export function MoodPicker({ value, onChange, appearance }: MoodPickerProps) {
         accessibilityRole="button"
         accessibilityLabel="Clear mood"
         disabled={value == null}
-        style={{ opacity: value != null ? 1 : 0 }}
+        // S4-08: a full-size tap area, not just the small underlined word.
+        style={{
+          opacity: value != null ? 1 : 0,
+          alignSelf: 'flex-start',
+          minHeight: ControlSize.minTouchTarget,
+          minWidth: ControlSize.minTouchTarget,
+          justifyContent: 'center',
+        }}
       >
         <Text style={{
           color: colors.textSecondary,
@@ -87,6 +94,7 @@ export function MoodPicker({ value, onChange, appearance }: MoodPickerProps) {
 
 const styles = StyleSheet.create({
   container: { gap: Spacing.two },
-  row: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
+  // S4-08: wraps instead of cutting off the last faces on narrow phones at 200% text.
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around', alignItems: 'center' },
   choice: { alignItems: 'center', justifyContent: 'center', padding: Spacing.one },
 });

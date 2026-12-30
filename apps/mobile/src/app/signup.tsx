@@ -5,6 +5,8 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { loadSupabaseSignUp } from '@/features/auth/load-supabase-signup';
 import { SignUpScreen } from '@/features/auth/signup-screen';
 import type { SignUp } from '@/features/auth/signup-contracts';
+import { getAppearance } from '@/features/settings/appearance';
+import { useSettings } from '@/features/settings/settings-provider';
 
 // Demo mode has no real accounts, so it shows the check-email step without
 // sending anything anywhere.
@@ -42,6 +44,7 @@ function useSignUpForMode() {
 export default function SignUpRoute() {
   const { status } = useAuth();
   const { signUp, setupError } = useSignUpForMode();
+  const appearance = getAppearance(useSettings().settings);
 
   // Routes follow the shared session, like login: once the auth subscription
   // reports the new session, go to the existing signed-in destination.
@@ -52,6 +55,7 @@ export default function SignUpRoute() {
   return (
     <View style={{ flex: 1 }}>
       <SignUpScreen
+        appearance={appearance}
         signUp={signUp}
         // Navigation happens above, when the shared auth state says signedIn.
         onSignedIn={() => {}}
