@@ -58,6 +58,23 @@ export const OnboardingFonts = {
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
+/**
+ * S5-01: Figma's brand accents for the light theme (selected tab, today's day). Dark and high
+ * contrast keep their own palette, which is already checked for contrast.
+ */
+export function getAccentColors(colors: Palette) {
+  const light = colors === Colors.light;
+  return {
+    /** Selected or current item: icon, label and border. */
+    accent: light ? OnboardingColors.brand : colors.text,
+    /** Fill behind the current day. */
+    accentFill: light ? OnboardingColors.brandSoft : colors.backgroundSelected,
+    /** Fill behind a selected tab and the other days. */
+    surface: light ? OnboardingColors.border : colors.backgroundElement,
+    divider: light ? OnboardingColors.border : colors.backgroundSelected,
+  };
+}
+
 export const Fonts = Platform.select({
   ios: {
     /** iOS `UIFontDescriptorSystemDesignDefault` */

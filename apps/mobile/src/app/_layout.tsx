@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { router, Stack, usePathname } from 'expo-router';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
+import { AppTabBar, showsTabBar } from '@/components/app-tab-bar';
 import { AuthProvider, useAuth } from '@/features/auth/auth-provider';
 import { createSessionAuth } from '@/features/auth/session-auth';
 import { HealthStoreProvider, loadHealthStore } from '@/features/health/health-routes';
@@ -49,6 +50,8 @@ function AuthRoutes({ session }: { session: ReturnType<typeof createSessionAuth>
   const checking = auth.status === 'signedIn' && (identity.pending || !matchesUser);
   // S3-08: health records belong to exactly this signed-in user; null when nobody is.
   const healthUserId = auth.status === 'signedIn' && matchesUser ? auth.user?.id ?? null : null;
+  // S5-01: the shared tab bar, on the signed-in tab screens only.
+  const showTabs = healthUserId !== null && showsTabBar(pathname);
 
   useEffect(() => {
     if (previousStatus.current === 'signedIn' && auth.status === 'signedOut') router.replace('/login');
@@ -58,26 +61,29 @@ function AuthRoutes({ session }: { session: ReturnType<typeof createSessionAuth>
   // S3-10: `offerPeriodSetup` is true once display setup is done and home is showing.
   const navigator = (offerPeriodSetup: boolean) => <HealthStoreProvider userId={healthUserId} createStore={loadHealthStore}>
     <PeriodSetupOffer active={offerPeriodSetup} />
-    <Stack screenOptions={{
-      headerTitle: 'Periods for All · Development',
-      animation: appearance.reduceMotion ? 'none' : 'default',
-      headerStyle: { backgroundColor: appearance.colors.background },
-      headerTintColor: appearance.colors.text,
-      headerTitleStyle: { fontSize: 18 * appearance.fontScale },
-      contentStyle: { backgroundColor: appearance.colors.background },
-    }}>
-      <Stack.Screen name="login" />
-      <Stack.Screen name="display-setup-preview" options={{ headerShown: false }} />
-      <Stack.Protected guard={auth.status === 'signedIn' && matchesUser}>
-        <Stack.Screen name="home" />
-        {/* S3-08: real health routes, signed-in users only. */}
-        <Stack.Screen name="calendar" />
-        <Stack.Screen name="period-edit" />
-        <Stack.Screen name="daily-log" />
-        {/* S3-10: optional period setup, opened after display setup or from home. */}
-        <Stack.Screen name="period-setup" />
-      </Stack.Protected>
-    </Stack>
+    <View style={{ flex: 1 }}>
+      <Stack screenOptions={{
+        headerTitle: 'Periods for All · Development',
+        animation: appearance.reduceMotion ? 'none' : 'default',
+        headerStyle: { backgroundColor: appearance.colors.background },
+        headerTintColor: appearance.colors.text,
+        headerTitleStyle: { fontSize: 18 * appearance.fontScale },
+        contentStyle: { backgroundColor: appearance.colors.background },
+      }}>
+        <Stack.Screen name="login" />
+        <Stack.Screen name="display-setup-preview" options={{ headerShown: false }} />
+        <Stack.Protected guard={auth.status === 'signedIn' && matchesUser}>
+          <Stack.Screen name="home" />
+          {/* S3-08: real health routes, signed-in users only. */}
+          <Stack.Screen name="calendar" />
+          <Stack.Screen name="period-edit" />
+          <Stack.Screen name="daily-log" />
+          {/* S3-10: optional period setup, opened after display setup or from home. */}
+          <Stack.Screen name="period-setup" />
+        </Stack.Protected>
+      </Stack>
+      {showTabs && <AppTabBar pathname={pathname} appearance={appearance} />}
+    </View>
   </HealthStoreProvider>;
 
   return <OnboardingGate
