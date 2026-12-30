@@ -12,6 +12,12 @@ jest.mock('expo-router', () => ({
 jest.mock('@/features/auth/auth-provider', () => ({
   useAuth: () => ({ user: { id: 'u1', email: 'demo@example.com' }, signOut: jest.fn() }),
 }));
+// The week strip has its own tests; here Home just needs a signed-in health store.
+jest.mock('@/features/home/week-strip', () => ({ HomeWeek: () => null }));
+jest.mock('@/features/health/health-routes', () => ({
+  ...(jest.requireActual('@/features/health/health-routes') as object),
+  RequireHealthStore: ({ children }: { children: (store: object, userId: string) => unknown }) => children({}, 'u1'),
+}));
 jest.mock('@/features/settings/settings-provider', () => ({
   useSettings: () => ({ settings: require('@/foundation/contracts').defaultSettings }),
 }));

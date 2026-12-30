@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Colors, OnboardingColors, Spacing } from '@/constants/theme';
+import { Spacing, getAccentColors } from '@/constants/theme';
 import type { Appearance } from '@/features/settings/appearance';
 
 export const APP_TABS = [
@@ -22,20 +22,10 @@ export function showsTabBar(pathname: string): boolean {
 /** Smallest tap area; becomes S4-08's ControlSize.minTouchTarget once that merges. */
 const MIN_TAP_SIZE = 48;
 
-/** Figma: the active tab is brand red on a beige pill. Dark and high contrast keep their own palette. */
-function tabColors(colors: Appearance['colors']) {
-  const light = colors === Colors.light;
-  return {
-    active: light ? OnboardingColors.brand : colors.text,
-    activeFill: light ? OnboardingColors.border : colors.backgroundSelected,
-    inactive: colors.textSecondary,
-    divider: light ? OnboardingColors.border : colors.backgroundSelected,
-  };
-}
-
 export function AppTabBar({ pathname, appearance }: { pathname: string; appearance: Appearance }) {
   const { colors, fontScale } = appearance;
-  const tint = tabColors(colors);
+  // Figma: the active tab is brand red on a beige pill (light theme).
+  const tint = getAccentColors(colors);
   return (
     <SafeAreaView edges={['bottom']} style={{ backgroundColor: colors.background, borderTopWidth: 1, borderColor: tint.divider }}>
       {/* Centred as a group on phone and iPad, as in Figma; wraps at large text instead of cutting labels off. */}
@@ -45,7 +35,7 @@ export function AppTabBar({ pathname, appearance }: { pathname: string; appearan
       >
         {APP_TABS.map(({ label, href, icon }) => {
           const active = href === pathname;
-          const color = active ? tint.active : tint.inactive;
+          const color = active ? tint.accent : colors.textSecondary;
           return (
             <Pressable
               key={href}
@@ -66,7 +56,7 @@ export function AppTabBar({ pathname, appearance }: { pathname: string; appearan
                 paddingHorizontal: Spacing.two,
                 borderRadius: Spacing.two,
                 // The active tab is bold and filled, so it never relies on colour alone.
-                backgroundColor: active ? tint.activeFill : 'transparent',
+                backgroundColor: active ? tint.surface : 'transparent',
               }}
             >
               <Image accessible={false} source={icon} tintColor={color} style={{ width: 24, height: 24 }} />
